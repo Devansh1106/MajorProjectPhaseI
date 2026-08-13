@@ -1,0 +1,113 @@
+%~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+% Official IISER Thiruvananthapuram Thesis/Dissertation Format
+% LaTeX Template for Overleaf
+%
+% Copyright (c) 2022 by Nikhil Alex
+%
+% Licensed under Creative Commons Attribution–NonCommercial–ShareAlike 4.0
+% (CC BY-NC-SA 4.0). More info: https://creativecommons.org/licenses/by-nc-sa/4.0/
+%
+% Suggestions/Feedback: nikhil.alexv17@alumni.iisertvm.ac.in
+%~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+% Comments like this begin with a % character. 
+% Ctrl+b for \textbf{bold} and Ctrl+i for \textit{italics} 
+% Ctrl+/ to comment out lines
+
+%=========================================================================================
+% PREAMBLE (PACKAGES AND DOCUMENT CONFIGURATION)
+%=========================================================================================
+
+% Rewrite the input fields marked with [] brackets.
+% Read all uncommented lines carefully.
+
+%~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+\documentclass[12pt,twoside,a4paper]{report} % Font size (pt)
+% Add in draft parameter to hide non-essential elements for faster compile times
+
+% Load configuration files
+\input{configuration/preamble.tex}      % Packages, layout, spacing, theorem styles
+\input{configuration/colours.tex}       % Colour definitions
+\input{configuration/mathletters.tex}   % Math symbols and alphabet macros
+
+% Document Metadata
+\SetThesisTitle{[Project Title]}
+\SetThesisAuthor{Devansh Tripathi}
+\SetRegNumber{IMS22090}
+\SetDegree{\msc}                         % Choose from: \msc, \phd, and \minor
+\SetDepartment{Mathematics}
+\SetProjectSupervisor{[Project Supervisor]}
+\SetThesisCommitteeMemberA{[TC Member 1]}
+\SetTCMAFacultyPosition{[Faculty Position]}
+\SetThesisCommitteeMemberB{[TC Member 2]}
+\SetTCMBFacultyPosition{[Faculty Position]}
+\SetThesisCommitteeMemberC{[TC Member 3]}
+\SetTCMCFacultyPosition{[Faculty Position]}
+\SetThesisKeywords{}                     % Insert abstract keywords for SEO
+
+\hypersetup{
+    pdfauthor={\ThesisAuthor},
+    pdftitle={\ThesisTitle},
+    pdfsubject={\ThesisSubject},
+    pdfkeywords={IISER Thiruvananthapuram, \ThesisKeywords}
+}
+
+%=========================================================================================
+% DOCUMENT STARTS HERE
+%=========================================================================================
+
+\begin{document}
+
+%=========================================================================================
+% INTRODUCTORY PAGES
+%=========================================================================================
+
+\newgeometry{
+  inner=45pt,
+  outer=48pt,
+  top=1.5in
+}
+
+\input{intro_pages/01_TitlePage}
+\pagenumbering{roman}
+\setcounter{page}{3}
+\input{intro_pages/02_Certificate}
+\input{intro_pages/03_Declaration}
+\input{intro_pages/04_Acknowledgements}
+\input{intro_pages/05_Abstract}
+\input{intro_pages/06_ToC,LoF,LoT}
+%\input{intro_pages/07_Glossary}         % Uncomment to enable glossary page   
+\restoregeometry
+% Set main page numbering
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+%=========================================================================================
+% MAIN CHAPTERS
+%=========================================================================================
+
+\input{chapters/01_Introduction}
+% \input{chapters/02_Chapter2}
+% \input{chapters/03_Chapter3}
+
+% Note:
+% Use sections/subsections to structure content within each chapter.
+
+%=========================================================================================
+% APPENDICES
+%=========================================================================================
+
+\appendix
+\appendixpage
+\addappheadtotoc
+\input{appendices/A_AppA.tex}
+
+%=========================================================================================
+% BIBLIOGRAPHY
+%=========================================================================================
+
+\nocite{*}                               % Include all entries from ref.bib
+\printbibliography[heading=bibintoc]     % Bibliography in ToC
+
+\end{document}
