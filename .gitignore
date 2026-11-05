@@ -1,4 +1,14 @@
 aux
-configuration
-intro_pages
 *.synctex.gz
+*.aux
+*.log
+*.bbl
+*.bcf
+*.blg
+*.lof
+*.lot
+*.out
+*.toc
+*.run.xml
+*.fls
+*.fdb_latexmk

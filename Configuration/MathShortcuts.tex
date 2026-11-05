@@ -1,0 +1,97 @@
+%=========================================================================================
+% MATH SHORTCUTS
+%=========================================================================================
+% Loaded after MathLetters.tex. Letter macros (\R, \cA, \bbE, \fA, \hatX, ...) and
+% \abs, \norm, \ceil, \floor live there; everything below is additional.
+% Paired delimiters scale with a star (\inner*{u}{v}) or a size (\set[\big]{x}).
+
+%-----------------------------------------------------------------------------------------
+% OPERATORS
+%-----------------------------------------------------------------------------------------
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator*{\argmax}{arg\,max}
+\DeclareMathOperator*{\esssup}{ess\,sup}
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\diag}{diag}
+\DeclareMathOperator{\rank}{rank}
+\DeclareMathOperator{\supp}{supp}
+\DeclareMathOperator{\sign}{sign}
+\DeclareMathOperator{\spn}{span}
+\DeclareMathOperator{\vol}{vol}
+\DeclareMathOperator{\dist}{dist}
+\DeclareMathOperator{\diam}{diam}
+\DeclareMathOperator{\Lip}{Lip}
+\DeclareMathOperator{\softmax}{softmax}
+\DeclareMathOperator{\relu}{ReLU}
+\DeclareMathOperator{\gelu}{GELU}
+
+%-----------------------------------------------------------------------------------------
+% DELIMITERS
+%-----------------------------------------------------------------------------------------
+\DeclarePairedDelimiter{\set}{\{}{\}}
+\DeclarePairedDelimiter{\paren}{(}{)}
+\DeclarePairedDelimiter{\brac}{[}{]}
+\DeclarePairedDelimiterX{\inner}[2]{\langle}{\rangle}{#1, #2}
+\DeclarePairedDelimiterX{\setc}[2]{\{}{\}}{#1 \,\delimsize\vert\, #2} % {x | P(x)}
+
+%-----------------------------------------------------------------------------------------
+% CALCULUS
+%-----------------------------------------------------------------------------------------
+\newcommand{\dd}{\mathop{}\!\mathrm{d}}                         % \int f(x) \dd x
+\newcommand{\dv}[3][]{\frac{\dd^{#1} #2}{\dd #3^{#1}}}          % \dv[2]{f}{x}
+\newcommand{\pd}[3][]{\frac{\partial^{#1} #2}{\partial #3^{#1}}} % \pd[2]{u}{x}
+\newcommand{\pdmix}[3]{\frac{\partial^2 #1}{\partial #2 \, \partial #3}}
+\newcommand{\grad}{\nabla}
+\newcommand{\D}{\Delta}
+\renewcommand{\d}{\partial}                                   % overrides the text underdot accent
+\newcommand{\divg}{\nabla \cdot}                                % \div is the ÷ sign
+\newcommand{\curl}{\nabla \times}
+\newcommand{\lap}{\Delta}
+\newcommand{\restr}[2]{\left. #1 \right|_{#2}}                   % f|_{\Omega}
+
+%-----------------------------------------------------------------------------------------
+% LINEAR ALGEBRA
+%-----------------------------------------------------------------------------------------
+\newcommand{\transp}{^{\mkern-1.5mu\top}}                        % A\transp
+\newcommand{\inv}{^{-1}}
+\newcommand{\pinv}{^{\dagger}}
+\newcommand{\Id}{\mathrm{I}}
+
+% Bold vectors \va, ..., \vz and bold matrices \mA, ..., \mZ
+\foreach \x in {a,...,z} {%
+    \expandafter\xdef\csname v\x\endcsname{\noexpand\bm{\x}}%
+}
+\foreach \X in {A,...,Z} {%
+    \expandafter\xdef\csname m\X\endcsname{\noexpand\bm{\X}}%
+}
+
+%-----------------------------------------------------------------------------------------
+% PROBABILITY
+%-----------------------------------------------------------------------------------------
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\mathbb{P}}                                  % \P is the ¶ sign
+\DeclareMathOperator{\Var}{Var}
+\DeclareMathOperator{\Cov}{Cov}
+\newcommand{\Normal}{\mathcal{N}}
+\newcommand{\iid}{\overset{\text{i.i.d.}}{\sim}}
+
+%-----------------------------------------------------------------------------------------
+% FUNCTION SPACES
+%-----------------------------------------------------------------------------------------
+\newcommand{\Lp}[2][]{L^{#2}\ifx&#1&\else(#1)\fi}               % \Lp{2}, \Lp[\Omega]{2}
+\newcommand{\Hs}[2][]{H^{#2}\ifx&#1&\else(#1)\fi}               % \Hs[\Omega]{1}
+\newcommand{\Wkp}[3][]{W^{#2,#3}\ifx&#1&\else(#1)\fi}           % \Wkp[\Omega]{k}{p}
+\newcommand{\Ck}[2][]{C^{#2}\ifx&#1&\else(#1)\fi}               % \Ck[\Omega]{\infty}
+
+%-----------------------------------------------------------------------------------------
+% PDEs & OPERATOR LEARNING
+%-----------------------------------------------------------------------------------------
+\newcommand{\Dom}{\Omega}                                       % physical domain
+\newcommand{\bdry}{\partial\Omega}                              % its boundary
+\newcommand{\Op}{\mathcal{G}}                                   % solution operator
+\newcommand{\Opt}{\mathcal{G}^{\dagger}}                        % true operator
+\newcommand{\Opth}{\mathcal{G}_{\theta}}                        % learned operator
+\newcommand{\Loss}{\mathcal{L}}
+\newcommand{\bigO}{\mathcal{O}}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\defeq}{\coloneqq}
