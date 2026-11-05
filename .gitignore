@@ -12,3 +12,12 @@ aux
 *.run.xml
 *.fls
 *.fdb_latexmk
+
+# Not part of the thesis
+/EPB Results.tex
+/EPB Results.pdf
+/numerical_results_epb.tex
+/numerical_results_epb.pdf
+/figures/
+/gaot/
+/letters/
