@@ -1,1 +1,270 @@
-% Remember to input this to the presentative tex file before compiling.
+\chapter{Finite Volume Framework}
+\label{sec:finite_volume_framework}
+
+This chapter is dedicated to the numerical methods used to approximate the evolution of 
+compressible gases given by Euler equations. Further chapters will deal with applying this methodology to the Euler-Poisson-Boltzmann (EPB) system describing evolution of plasma. A good approximation of the continuous equations has to preserve their properties 
+also on the discrete level. Since integral formulation of the considered homogeneous equations have the conservation property, the finite volume (FV) framework provides a fitting discretization framework which naturally leads to methods in conservation form.
+
+The numerical methods based on the FV framework discussed in this chapter are taken from the text-books by Bouchut \cite{F2004nonlinear}, Leveque \cite{R2002finite} and Toro \cite{E2009riemann}. First we give a brief derivation of the general form of conservative schemes in one space dimension in the
+FV framework, continued by the Godunov scheme based on exact Riemann solvers and Godunov-type schemes based on approximate Riemann solvers. Subsequent we give a brief review on the MUSCL
+approach to obtain a scheme that is second order accurate in space based on a first order FV scheme. Concerning the numerical treatment of the time derivatives, we give examples of second order explicit time integration schemes and motivate the use of an implicit-explicit (IMEX) approach when considering the Euler equations for small Mach numbers. The chapter is completed by addressing Godunov type schemes for hyperbolic problems with source terms as arising in the case of the Euler equations with a gravitational potential. Now we instroduce mesh and corresponding discrete unknowns employed in the finite-volumn formulation.
+
+\section{Mesh and Unknowns}
+\label{sec:mesh_unknowns}
+This section describes the computational mesh, the corresponding discrete unknowns, and the discrete differential operators employed in the finite-volume formulation. For clarity and brevity, the presentation is restricted to the one-dimensional setting.
+
+Let the periodic interval $\T$ be discretized into $N$ uniform cells $K_i = [x_\imh, x_\iph]$ of size $\Dlx$, with associated cell centers $x_i$. Denote by $\cM = \{K_i\}$ the resulting mesh and by $\cE$ the set of cell interfaces (edges), indexed by $e=\iph$. The discrete unknowns $\rho_i$, $u_i$, and $\phi_i$ are taken as approximations of the cell averages of $\rho$, $u$, and $\phi$, respectively, and are collocated at the cell centers $x_i$. We further introduce $L_{\cM}$ and $H_{\cE}$ as the spaces of piecewise constant functions on $\cM$ and $\cE$, respectively, equipped with the discrete inner products
+\begin{equation}
+    \label{eq:discrete_inner_prod}
+    (p,q)_{\cM} = \sum_i \Dlx\, p_i q_i, \quad (v,w)_{\cE} = \sum_e \Dlx\, v_e w_e.
+\end{equation}
+
+\subsection{Discrete Differential Operators}
+\label{subsec:discrete_diff_op}
+\begin{definition}
+    The discrete gradient $\grad_{\cE} \colon L_{\cM} \to H_{\cE}$, divergence $\divm \colon H_{\cE} \to L_{\cM}$ and Laplacian $\Delta_{\cM} \colon L_{\cM} \to L_{\cM}$ are
+    \begin{equation}
+        \label{eq:discrete_op}
+        (\grad_{\cE} q)_{\iph} := \frac{q_\ip - q_i}{\Dlx}, \quad (\divm v)_i := \frac{v_{\iph} - v_{\imh}}{\Dlx}, \quad \Delta_{\cM} :=  \divm \circ\, \grad_{\cE}.
+    \end{equation}
+\end{definition}
+
+\subsection{Properties of the Operators}
+The discrete differential operators introduced above satisfy the following properties. Each follows from a short direct calculation, which we include for completeness.
+\begin{proposition}
+    \label{prop:properties_discrete_op}
+    For all periodic $p, q \in L_{\cM}$ and $v \in H_{\cE}$:
+    \begin{enumerate}[label=(\roman*), topsep=0pt]
+        \item (Duality) $(q, \divm v)_{\cM} + (\grad_{\cE} q, v)_{\cE} = 0.$
+        \item (Self-adjointness) $(p, \Delta_{\cM} q)_{\cM} = (\Delta_{\cM} p, q)_{\cM} = -(\grad_{\cE} p, \grad_{\cE} q)_{\cE}.$
+        \item (Negative semi-definiteness) $(q, \Delta_{\cM} q)_{\cM} = -\norm{\grad_{\cE} q}^2_{\cE} \leq 0,$ with equality if and only if $q$ is constant.
+        \item (Consistency) For $q \in C^4$, $(\grad_{\cE} q)_{\iph} = \d_x q(x_{\iph}) + \bigO(\Dlx^2)$ and $(\Delta_{\cM} q)_i = \d_{xx}q(x_i) + \bigO(\Dlx^2)$.
+    \end{enumerate}
+\end{proposition}
+
+\begin{proof}
+    Throughout, indices are taken modulo $N$, i.e.\ $q_{i+N} = q_i$ and $v_{e+N} = v_e$. Every sum over $i$ then runs over one period, so it does not change under the index shift $i \mapsto i+1$.
+
+    \textit{(i)} By the definitions of $\divm$ and $(\cdot,\cdot)_{\cM}$,
+    \begin{equation*}
+        (q, \divm v)_{\cM} = \sum_i q_i \bigl(v_{\iph} - v_{\imh}\bigr) = \sum_i q_i v_{\iph} - \sum_i q_{\ip} v_{\iph},
+    \end{equation*}
+    where the second sum was shifted by $i \mapsto i+1$. Combining the two sums,
+    \begin{equation*}
+        (q, \divm v)_{\cM} = -\sum_i \bigl(q_{\ip} - q_i\bigr) v_{\iph} = -\sum_i \Dlx\, (\grad_{\cE} q)_{\iph}\, v_{\iph} = -(\grad_{\cE} q, v)_{\cE}.
+    \end{equation*}
+    This is the discrete counterpart of integration by parts, with the boundary terms removed by periodicity.
+
+    \textit{(ii)} Applying (i) to $p$ and $v = \grad_{\cE} q \in H_{\cE}$ gives
+    \begin{equation*}
+        (p, \Delta_{\cM} q)_{\cM} = (p, \divm \grad_{\cE} q)_{\cM} = -(\grad_{\cE} p, \grad_{\cE} q)_{\cE}.
+    \end{equation*}
+    The right-hand side is symmetric in $p$ and $q$, so exchanging their roles gives $(q, \Delta_{\cM} p)_{\cM} = -(\grad_{\cE} p, \grad_{\cE} q)_{\cE}$ as well. Since $(\cdot,\cdot)_{\cM}$ is symmetric, $(\Delta_{\cM} p, q)_{\cM} = (q, \Delta_{\cM} p)_{\cM}$, which proves (ii).
+
+    \textit{(iii)} Taking $p = q$ in (ii) gives $(q, \Delta_{\cM} q)_{\cM} = -\norm{\grad_{\cE} q}^2_{\cE} \leq 0$. Equality holds if and only if $(\grad_{\cE} q)_{\iph} = 0$ for every $i$, that is, $q_{\ip} = q_i$ for all $i$. This means $q_1 = q_2 = \dots = q_N$, i.e.\ $q$ is constant.
+
+    \textit{(iv)} Here $q$ is a smooth periodic function and $q_i := q(x_i)$. Let $h = \Dlx/2$, so that $x_{\ip} = x_{\iph} + h$ and $x_i = x_{\iph} - h$. Taylor's theorem with Lagrange remainder gives
+    \begin{equation*}
+        q(x_{\iph} \pm h) = q(x_{\iph}) \pm h\, \d_x q(x_{\iph}) + \frac{h^2}{2}\, \d_{xx} q(x_{\iph}) \pm \frac{h^3}{6}\, \d_x^3 q(\eta_\pm)
+    \end{equation*}
+    for some $\eta_\pm$ between $x_{\iph}$ and $x_{\iph} \pm h$. Subtracting the two expansions, the even-order terms cancel, and dividing by $\Dlx = 2h$ yields
+    \begin{equation*}
+        (\grad_{\cE} q)_{\iph} = \frac{q(x_{\ip}) - q(x_i)}{\Dlx} = \d_x q(x_{\iph}) + \frac{\Dlx^2}{48}\bigl(\d_x^3 q(\eta_+) + \d_x^3 q(\eta_-)\bigr).
+    \end{equation*}
+    The last term is bounded by $\frac{\Dlx^2}{24} \norm{\d_x^3 q}_{L^\infty(\T)}$, which proves the first claim.
+
+    For the Laplacian, the definition gives the three-point formula
+    \begin{equation*}
+        (\Delta_{\cM} q)_i = \frac{1}{\Dlx}\Bigl(\frac{q_{\ip} - q_i}{\Dlx} - \frac{q_i - q_{\im}}{\Dlx}\Bigr) = \frac{q_{\ip} - 2q_i + q_{\im}}{\Dlx^2}.
+    \end{equation*}
+    Expanding about $x_i$ up to fourth order,
+    \begin{equation*}
+        q(x_i \pm \Dlx) = q(x_i) \pm \Dlx\, \d_x q(x_i) + \frac{\Dlx^2}{2}\, \d_{xx} q(x_i) \pm \frac{\Dlx^3}{6}\, \d_x^3 q(x_i) + \frac{\Dlx^4}{24}\, \d_x^4 q(\xi_\pm)
+    \end{equation*}
+    for some $\xi_\pm$ between $x_i$ and $x_i \pm \Dlx$. Adding the two expansions, the odd-order terms cancel, and
+    \begin{equation*}
+        (\Delta_{\cM} q)_i = \d_{xx} q(x_i) + \frac{\Dlx^2}{24}\bigl(\d_x^4 q(\xi_+) + \d_x^4 q(\xi_-)\bigr).
+    \end{equation*}
+    The last term is bounded by $\frac{\Dlx^2}{12} \norm{\d_x^4 q}_{L^\infty(\T)}$. Since $q$ is periodic and $C^4$, both bounds are finite and uniform in $i$, which completes the proof.
+\end{proof}
+
+\begin{remark}
+In all schemes considered in this work, the scalar field $\phi$ appears exclusively through its edge-based discrete gradients $\grad_{\cE} \phi$. Any $\phi$-dependent flux, when evaluated via cell-wise differencing, produces the compact three-point Laplacian $\Delta_{\cM}$. In particular, the present formulation does not involve the central five-point stencil operator, whose non-trivial null space typically causes the classical checkerboard mode in collocated discretisations of coupled hyperbolic-elliptic problems.
+\end{remark}
+
+\subsection{Interface Quantities}
+\begin{definition}[Logarithmic mean]
+    For $a,b > 0$,
+    \begin{equation}\label{eq:log_mean}
+        \mathrm{LM}(a,b) := \frac{b-a}{\log b - \log a}, \ a\neq b, \quad \mathrm{LM}(a,a) := a.
+    \end{equation}
+\end{definition}
+
+\begin{definition}[Harmonic mean]\label{def:harm}
+For $a,b>0$,
+\begin{equation}\label{eq:harm}
+\mathrm{HM}(a,b):=\Big(\frac12\Big(\frac1a+\frac1b\Big)\Big)^{-1}=\frac{2ab}{a+b}, \quad \mathrm{HM}(a,a)=a.
+\end{equation}  
+\end{definition}
+
+We introduce the following notations for averages, jumps, and the positive/negative parts:
+\begin{equation}
+    \label{eq:avg-jump-pm}
+    \{u\}_{\iph} := \frac12(u_i + u_{\ip}), \quad \delta u_{\iph} := u_{\ip} - u_i, \quad u^{\pm} := \frac12(u \pm |u|).    
+\end{equation}
+
+For a cell $K_i$, we write $\cN(i) = \{\imh, \iph\}$ for its edges, $\mathrm{nb}(i,e)$ for the neighbour across $e$, and
+\begin{equation} \label{eq:outward-conven}
+    F_{i,e} := \begin{cases}
+        +F_{\iph}, & e = \iph,\\
+        -F_{\imh}, & e = \imh,
+    \end{cases}
+\end{equation}
+for the mass flux out of cell $i$ through $e$, so that all edges of a cell may be treated symmetrically. 
+
+\textcolor{red}{Structural choice and source term duality need to be added in the scheme chapter.}
+
+% \begin{lemma}[Source Term Duality] 
+% \label{lem:source-pair}
+%     With $S$ as in \eqref{eq:source}, the following duality holds:
+%     \begin{equation}
+%         \sum_i \Dlx u_iS_i = -\Dlx\sum_e\bar{\rho}_e \{u\}_e (\D_\E \phi)_e.
+%     \end{equation}
+% \end{lemma}
+% \begin{proof}
+%     Replace $S_i$ with its two half-contributions from \eqref{eq:source} and shift the index in the second term, giving
+%     \begin{align*}
+%         \sum_i\Dlx u_i S_i &= -\frac{\Dlx}{2} \sum_e \bar{\rho}_e (\D_\E\phi)_e u_i - \frac{\Dlx}{2} \sum_e \bar{\rho}_e (\D_\E\phi)_e u_{\ip} \\ 
+%         &= -\Dlx \sum_e \bar{\rho}_e (\D_\E\phi)_e\frac12 (u_i + u_{\ip}).
+%     \end{align*}
+% \end{proof}
+
+Now, we present general framework for finite volume method for 1D conservation laws. 
+\section{First Order finite volume schmes for conservation laws}
+\label{sub:fo-fvm}
+We cosider the following one dimensional (1D) initial value problem for a system of hyperbolic conservation laws
+\begin{equation}
+    \label{eq:fvm_form}
+    \begin{cases}
+        \d_t U(x,t) +\d_xF(U(x,t)) = 0, \\
+        U^0(x) = U(x,0),
+    \end{cases}
+\end{equation}
+where $U : \R \times \R^+ \mapsto \Omega \subset \R^k$ is the vector of conserved variable, $F : \Omega \to \R^k$ the flux function. The set $\Omega$ denotes the set of admissible states.
+
+The first step towards a numerical scheme is the discretization of the computational domain $I \subset \R$ which is given by an internal in 1D. Throughout, this work we will consider a cartesian mesh with a uniform grid size $\Dlx$. In this spirit, the interval $I$ is subdivided into $N$ grid cells $C_i = (x_{\imh}, x_{\iph})$ of length $\Dlx$ with the cell center $x_i = i\Dlx$ for $i = 1, \dots, N$. The time line $\R^+$ is discretized as $t^{n+1} = t^n +\Dlt$ where the time increment $\Dlt$ is variable and can underlie a stability restriction.
+
+
+
+As the name finite volume indicates, the solution of \eqref{eq:fvm_form} on the cell $C_i$ is approximated by the average of the solution at time $t^n$ over $C_i$ as follows
+\begin{equation}
+    \label{eq:cell_avg}
+    U^n_i \approx \frac{1}{\Dlx} \int_{C_i} U(x,t^n) \dx.
+\end{equation}
+This results in a piecewise constant approximation at time $t^n$ as illustrated in Fig.~\ref{fig:fv_discretization}.
+\begin{figure}[htbp]
+    \centering
+    \begin{tikzpicture}[x=1.4cm, y=1.1cm]
+        % cell averages (piecewise constant reconstruction)
+        \fill[blue!15] (0,0)   rectangle (2.5,1.6);
+        \fill[blue!15] (2.5,0) rectangle (5,1.35);
+        \fill[blue!15] (5,0)   rectangle (7.5,1.0);
+        \draw[blue, thick] (0,1.6)   -- (2.5,1.6);
+        \draw[blue, thick] (2.5,1.35) -- (5,1.35);
+        \draw[blue, thick] (5,1.0)   -- (7.5,1.0);
+        \node[blue] at (1.25,0.85) {\Large $U^n_{\im}$};
+        \node[blue] at (3.75,0.75) {\Large $U^n_i$};
+        \node[blue] at (6.25,0.55) {\Large $U^n_{\ip}$};
+
+        % cell interfaces
+        \foreach \xe in {0, 2.5, 5, 7.5}
+            \draw[dashed, gray] (\xe,-0.25) -- (\xe,2.3);
+
+        % x-axis and cell centres
+        \draw[->] (-1.2,0) -- (8.7,0) node[right] {\Large $x$};
+        \path (-1.2,0) node[left] {\Large \phantom{$x$}}; % balances the x label so the cells stay centred
+        \foreach \xc in {1.25, 3.75, 6.25}
+            \node at (\xc,0) {\small $\times$};
+
+        % labels (common baseline)
+        \foreach \xl/\lab in {0/{x_{i-\frac{3}{2}}}, 1.25/{x_{\im}}, 2.5/{x_{\imh}}, 3.75/{x_i},
+                              5/{x_{\iph}}, 6.25/{x_{\ip}}, 7.5/{x_{i+\frac{3}{2}}}}
+            \node[anchor=base] at (\xl,-0.65) {\large $\lab$};
+    \end{tikzpicture}
+    \caption{Finite volume discretization.}
+    \label{fig:fv_discretization}
+\end{figure}
+To obtain the update $U_i^{n+1}$ at the next time level $t^{n+1}$ from known cell averages $U_i^n$ at the previous time step, let us look at the average of the IVP \eqref{eq:fvm_form}. Assuming $U$ sufficiently smooth on $(t^n, t^{n+1}],$ we integrate \eqref{eq:fvm_form} on $C_i \times (t^n, t^{n+1}]$ which yields
+\begin{equation}
+    \label{eq:fv_integral_form}
+    \begin{split}
+        &\int_{C_i} U(x,t^{n+1}) \dx - \int_{C_i} U(x,t^n) \dx \\
+        &\qquad + \int_{t^n}^{t^{n+1}} F\bigl(U(x_{\iph},t)\bigr) \dd t - \int_{t^n}^{t^{n+1}} F\bigl(U(x_{\imh},t)\bigr) \dd t = 0.
+    \end{split}
+\end{equation}
+Rearranging the terms and using the definition of cell averages \eqref{eq:cell_avg}, leads to
+\begin{equation}
+    \label{eq:fv_update_exact}
+    U^{n+1}_i = U^n_i - \frac{1}{\Dlx}\left( \int_{t^n}^{t^{n+1}} F\bigl(U(x_{\iph},t)\bigr) \dd t - \int_{t^n}^{t^{n+1}} F\bigl(U(x_{\imh},t)\bigr) \dd t \right).
+\end{equation}
+According to \eqref{eq:fv_update_exact}, the cell average on cell $C_i$ at the new time is updated by determining the fluxes through the cell interfaces $x_{\imh}$, $x_{\iph}$. In practise the exact integrals of the flux function are in general difficult to obtain. Therefore, we define the numerical flux as an approximation of the flux average along $x = x_{i\pm\frac{1}{2}}$ on $(t^n, t^{n+1}]$ given by
+\begin{equation*}
+    \cF^{\Delta}_{\iph} \approx \frac{1}{\Dlt} \int_{t^n}^{t^{n+1}} F\bigl(U(x_{\iph},t)\bigr) \dd t.
+\end{equation*}
+Inserting this definition into \eqref{eq:fv_update_exact}, the state $U^{n+1}$ can be obtained by the recursive relation
+\begin{equation}
+    \label{eq:fv_scheme}
+    U^{n+1}_i = U^n_i - \frac{\Dlt}{\Dlx}\bigl(\cF^{\Delta}_{\iph} - \cF^{\Delta}_{\imh}\bigr), \quad \text{where} \quad U^0_i \approx \frac{1}{\Dlx} \int_{C_i} U^0(x) \dx.
+\end{equation}
+An explicit explicit scheme can be obtained, when the numerical flux $\cF^{\Delta}_{\iph}$ is given in dependence of data at the previous time step only. For a first order approximation it suffices to base the numerical flux at the interface $x_{\iph}$ on the direct neighbours $U^n_i, U^{n}_{i+1}$ and we can write $\cF^\Delta_{\iph}$ as a function of these values given by $\cF^\Delta_{\iph} = \cF(U^n_i, U^n_{i+1})$. The explicit scheme is then given by
+\begin{equation}
+    \label{eq:update_conservative}
+    U^{n+1}_i = U^n_i - \frac{\Dlt}{\Dlx} (\cF(U^n_{i}, U^n_{i+1}) - \cF(U^n_{i-1}, U^n_i)).
+\end{equation}
+A method, that can be written in the form of \eqref{eq:update_conservative} is said to be conservative. Indeed, summing \eqref{eq:update_conservative} over all cells $C_i$ for $i = 1, \dots, N$, we obtain the Riemann sum approximation
+\begin{equation}
+    \label{eq:riemann_sum_approx}
+    \Dlx \sum_{i=1}^N U_i^{n+1} = \Dlx \sum_{i=1}^N U^n_i - \Dlx \left(\cF^\Delta_{N+1/2} - \cF^\Delta_{1/2}\right).
+\end{equation}
+\begin{figure}[htbp]
+    \centering
+    \begin{tikzpicture}[x=1.1cm, y=1cm]
+        % background band, fading out over the outermost ghost cells
+        \shade[left color=white, right color=blue!12] (0,-0.6) rectangle (1.2,0.6);
+        \fill[blue!12] (1.2,-0.6) rectangle (10,0.6);
+        \shade[left color=blue!12, right color=white] (10,-0.6) rectangle (11.2,0.6);
+
+        % cell interfaces: dashed inside, solid at the domain boundaries
+        \foreach \xe in {1.2, 3.6, 4.8, 7.6, 10}
+            \draw[dashed, gray] (\xe,-0.6) -- (\xe,0.6);
+        \draw (2.4,0.6) -- (2.4,-0.85);
+        \draw (8.8,0.6) -- (8.8,-0.85);
+
+        % x-axis
+        \draw[->] (0,0) -- (11.7,0) node[right] {$x$};
+        \path (-0.5,0) node[left] {\phantom{$x$}}; % balances the x label so the band stays centred
+
+        % states (top row) and cells (bottom row)
+        \foreach \xc/\k in {0.6/-1, 1.8/0, 3.0/1, 4.2/2, 8.2/N, 9.4/N+1, 10.6/N+2} {
+            \node at (\xc, 0.3) {$U_{\k}$};
+            \node at (\xc,-0.3) {$C_{\k}$};
+        }
+        \node at (6.2, 0.3) {$\cdots$};
+        \node at (6.2,-0.3) {$\cdots$};
+
+        % domain boundaries
+        \node[below] at (2.4,-0.85) {$x_{1/2}$};
+        \node[below] at (8.8,-0.85) {$x_{N+1/2}$};
+
+        % braces
+        \draw[decorate, decoration={brace, mirror, amplitude=6pt}] (0.05,-1.55) -- (2.35,-1.55)
+            node[midway, below=8pt] {ghost cells};
+        \draw[decorate, decoration={brace, mirror, amplitude=6pt}] (2.45,-1.55) -- (8.75,-1.55)
+            node[midway, below=8pt] {computational domain $I$};
+        \draw[decorate, decoration={brace, mirror, amplitude=6pt}] (8.85,-1.55) -- (11.15,-1.55)
+            node[midway, below=8pt] {ghost cells};
+    \end{tikzpicture}
+    \caption{Discretization of the computational domain with ghost cells.}
+    \label{fig:ghost_cells}
+\end{figure}
+Due to the telescope sum, the flux terms cancel out and only the fluxes over the boundaries remain. To obtain a scheme that is conservative on the whole computational domain $I = [x_1/2, \dots, x_{N+1/2}]$, the choice of boundary condition is important. To simplify the notation, we introduce ghost cells to extend the computational domain as depicted in Fig.~\ref{fig:ghost_cells}.

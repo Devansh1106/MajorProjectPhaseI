@@ -38,6 +38,7 @@
 % CALCULUS
 %-----------------------------------------------------------------------------------------
 \newcommand{\dd}{\mathop{}\!\mathrm{d}}                         % \int f(x) \dd x
+\newcommand{\dx}{\dd x}                                         % \int f(x) \dx
 \newcommand{\dv}[3][]{\frac{\dd^{#1} #2}{\dd #3^{#1}}}          % \dv[2]{f}{x}
 \newcommand{\pd}[3][]{\frac{\partial^{#1} #2}{\partial #3^{#1}}} % \pd[2]{u}{x}
 \newcommand{\pdmix}[3]{\frac{\partial^2 #1}{\partial #2 \, \partial #3}}
@@ -95,3 +96,14 @@
 \newcommand{\bigO}{\mathcal{O}}
 \newcommand{\eps}{\varepsilon}
 \newcommand{\defeq}{\coloneqq}
+
+%-----------------------------------------------------------------------------------------
+% FINITE VOLUME
+%-----------------------------------------------------------------------------------------
+\newcommand{\iph}{{i+\frac{1}{2}}}                              % i + 1/2 (interface index)
+\newcommand{\imh}{{i-\frac{1}{2}}}                              % i - 1/2 (interface index)
+\newcommand{\Dlx}{\Delta x}                                     % uniform mesh width
+\newcommand{\Dlt}{\Delta t}                                     % time step
+\newcommand{\ip}{{i+1}}                                         % i + 1 (cell index)
+\newcommand{\im}{{i-1}}                                         % i - 1 (cell index)
+\newcommand{\divm}{\operatorname{div}_{\cM}}                    % discrete divergence
