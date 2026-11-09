@@ -144,7 +144,7 @@ Now, we present general framework for finite volume method for 1D conservation l
 \label{sub:fo-fvm}
 We cosider the following one dimensional (1D) initial value problem for a system of hyperbolic conservation laws
 \begin{equation}
-    \label{eq:fvm_form}
+    \label{eq:conservation_law}
     \begin{cases}
         \d_t U(x,t) +\d_xF(U(x,t)) = 0, \\
         U^0(x) = U(x,0),
@@ -267,4 +267,507 @@ A method, that can be written in the form of \eqref{eq:update_conservative} is s
     \caption{Discretization of the computational domain with ghost cells.}
     \label{fig:ghost_cells}
 \end{figure}
-Due to the telescope sum, the flux terms cancel out and only the fluxes over the boundaries remain. To obtain a scheme that is conservative on the whole computational domain $I = [x_1/2, \dots, x_{N+1/2}]$, the choice of boundary condition is important. To simplify the notation, we introduce ghost cells to extend the computational domain as depicted in Fig.~\ref{fig:ghost_cells}.
+Due to the telescope sum, the flux terms cancel out and only the fluxes over the boundaries remain. To obtain a scheme that is conservative on the whole computational domain $I = [x_1/2, \dots, x_{N+1/2}]$, the choice of boundary condition is important. To simplify the notation, we introduce ghost cells to extend the computational domain as depicted in Fig.~\ref{fig:ghost_cells}. In the fully discrete scheme \eqref{eq:update_conservative}, the fluxes at the boundaries depend on the ghost cells $U_0$ at the left and on $U_{N+1}$ at the right boundary. Those are set according
+to the chosen boundary condition. Throughout the thesis, the  following boundary conditions are used
+\begin{itemize}
+    \item \textbf{Periodic} boundary conditions: Due to the periodicity, we have $U_0 = U_N$ and $U_{N+1} = U_1$ which means that in the update \eqref{eq:update_conservative}, the fluxes at the boundaries coincide and the simualated quantities are conserved on the computational domain.
+    \item \textbf{Dirichlet/Exact} boundary conditions: The value at the boundary is given exactly. Especially when knowing the exact solution $U(x,t)$ of \eqref{eq:conservation_law}, for example when computing convergence rates, the values of the ghost cells are given by
+    \begin{equation}
+        \label{eq:dirichlet_bc}
+        U_0^n \approx \frac{1}{\Dlx} \int_{C_0} U(x,t^n) \dx, \quad U_{N+1}^n \approx \frac{1}{\Dlx} \int_{C_{N+1}} U(x,t^n)\dx.
+    \end{equation}
+    \item \textbf{Neumann} boundary conditions: They describe a zero flux over the boundary and are given by $\d_x U(x_{1/2},t) = 0$ and $\d_xU(x_{N+1},t) = 0$ in one direction. The simplest way of approximation is to set $U_0 = U_1$ and $U_{N+1} = U_N$. Another option is to approximate the derivative by higher order extrapolation methods based on interior domain values.
+\end{itemize}
+
+Before, defining a specific numerical flux function $\cF$, we have to give criteria what forms a good flux function. Above all, the numerical solution should converge to the true solution of \eqref{eq:conservation_law} as the grid is refined, that is $\Delta = (\Dlx, \Dlt) \to 0$. A necessary condition for convergence is consistency. A scheme is consistent with the original conservation law \eqref{eq:conservation_law} if the numerical flux function reduces to the true flux $F$ in case of constant flow, i.e. $\cF(U,U) = F(U)$.
+
+A second necessary condition is that information must be porpogated at the correct physical speeds determined by the eigenvalues of the flux Jacobian $\d_UF(U)$. This condition can be reformulated as a restriction on the time step $\Dlt$ also known as the Courant-Friedrichs-Lewy (CFL) condition
+\begin{equation}
+    \label{eq:cfl}
+    \frac{\Dlx}{\Dlt} \leq \lambda_{\textup{max}},
+\end{equation}
+where
+\begin{equation}
+    \label{eq:cfl_lambda}
+    \lambda_{\textup{max}} = \textup{max}_{i,\kappa} |\lambda_{\kappa}(U^n_i)|, \quad \kappa = 1, \dots, k, \quad i = 1, \dots, N,
+\end{equation}
+is the maximum of the absolute value of all eigenvalues. It ensures, that the information in the numerical scheme is not propogated faster than the correct physical speed.
+
+Unfortunately these condition are only necessary but not suffcient to ensure convergence. However, the following result of Lax and Wendrof reassures that when a convergent method is found that the resulting numerical solution is an approximation of a weak solution for \eqref{eq:conservation_law}.
+
+\begin{theorem}[Lax-Wendroff]
+    Let $U_{\Delta_l}$ be given by a scheme \eqref{eq:fv_scheme} which is in conservation form and consistent with \eqref{eq:conservation_law}. Assume there exists a sequence $\Delta_{x_l} \to 0$ such that the ratio $\Dlx_l/\Dlt_l$ is constant. Suppose the following holds:
+    \begin{itemize}
+        \item $\|U_{\Delta_l}\|_{L^\infty(\R\times \R^+)} \leq K$, $K$ constant.
+        \item The sequence $U_{\Delta_l}$ converges in $L^1_{loc}(\R\times \R^+)$ to a function $U$.        
+    \end{itemize}
+    Then $U$ is a weak solution of \eqref{eq:conservation_law}.
+\end{theorem}
+
+To numerically verify convergence and the rate of convergence of the schemes throughout this work, we compute the $L^1$ norm of the difference between numerical and exact solution at a final time $t^m = T$ on a sequence of refined grids
+\begin{equation}
+    \label{eq:err_convergence}
+    \textup{err}^l_{1,T} = \Dlx_l \sum_{i=1}^{N_l} |U^m_i - U(x,T)|.
+\end{equation}
+The convergence rates between two consecutive grids are then computed as
+\begin{equation}
+    \label{eq:rate_convergence}
+    \textup{rate}_{1,T} = \frac{\log\left(\textup{err}^{l-1}_{1,T} / \textup{err}^l_{1,T}\right)}{\log\left(\Dlx_{l-1} / \Dlx_l\right)}.
+\end{equation}
+
+The Lax-Wendrof Theorem does not ensure that the obtained weak solution is an admissible weak solution. To rule out entropy violating numerical solutions, it is required to be consistent with the entropy condition.
+
+\subsection{Godunov's scheme}
+\label{subsec:godunov}
+Looking at the piecewise constant solution given by the cell averages $U_i$ for $i = 1, \dots, N$, depicted in Fig.~\ref{fig:fv_discretization}, we see that a local Riemann problem arises at each interface
+\begin{equation}
+    \label{eq:local_riemann}
+    \begin{cases}
+        \d_t U + \d_x F(U) = 0, \\
+        U^0(x) = \begin{cases}
+            U^n_i & \text{if } x < x_{\iph}, \\
+            U^n_{\ip} & \text{if } x > x_{\iph}.
+        \end{cases}
+    \end{cases}
+\end{equation}
+The basis of the (exact) Godunov scheme is the assumption that a solution of the Riemann problem \eqref{eq:local_riemann} exists and that it can be given analytically in an explicit or implicit expression. In general, the scheme can be divided into three parts, also known as the Reconstruct-Evolve-Average (REA) algorithm. In the \emph{reconstruction} step, a piecewise polynomial function $\widetilde{U}(x,t^n)$ is defined from the cell averages at time $t^n$. For a first order scheme, Godunov proposed to use the cell average value on each grid cell, that is $\widetilde{U}(x,t^n) = U^n_i$ for $x \in (x_{\imh}, x_{\iph})$. In the \emph{evolution} step, the local Riemann problems \eqref{eq:local_riemann} are solved exactly. The solution $\widetilde{U}(x,t^{n+1})$ at the next time step $t^{n+1} = t^n + \Dlt$ is piecewise defined by the local Riemann solutions $\cU_{\iph}\left(\frac{x - x_{\iph}}{t - t^n}; U^n_i, U^n_{\ip}\right)$ at $t = t^{n+1}$ on $x \in (x_i, x_{\ip})$ for $i = 1, \dots, N$. To ensure that the Riemann solutions do not interact, the waves from adjacent Riemann problems must travel a distance of at most $\Dlx/2$. This can be achieved by adjusting the time increment $\Dlt$ for the local Riemann problems at the interfaces $x_{\imh}, x_{\iph}$, as depicted in Fig.~\ref{fig:cfl_godunov}. The CFL restriction for Godunov's scheme is thus given by
+\begin{equation}
+    \label{eq:cfl_godunov}
+    \Dlt \leq \frac{1}{2} \frac{\Dlx}{\lambda_{\textup{max}}},
+\end{equation}
+\begin{figure}[htbp]
+    \centering
+    \begin{tikzpicture}[x=1.15cm, y=1cm]
+        % Riemann fans from the interfaces x_{i-1/2} and x_{i+1/2}
+        \fill[blue!15] (3.2,0) -- (2.0,2.8) -- (5.56,2.8) -- cycle;
+        \fill[blue!15] (6.4,0) -- (4.04,2.8) -- (8.3,2.8) -- cycle;
+        % region where the two fans interact (beyond the time step)
+        \fill[red!65] (4.8,1.9) -- (4.04,2.8) -- (5.56,2.8) -- cycle;
+        \draw[blue!60!black] (2.0,2.8) -- (3.2,0) -- (5.56,2.8);
+        \draw[blue!60!black] (4.04,2.8) -- (6.4,0) -- (8.3,2.8);
+
+        % interfaces and cell centre (dotted)
+        \foreach \xe in {3.2, 4.8, 6.4}
+            \draw[dotted, gray] (\xe,0) -- (\xe,2.8);
+
+        % time step
+        \draw[dashed] (0,1.9) -- (9,1.9);
+        \node[left] at (0,1.9) {$\Dlt$};
+
+        % axes
+        \draw[->] (0,0) -- (9.4,0) node[right] {$x$};
+        \draw[->] (0,0) -- (0,3.4) node[above] {$t$};
+
+        % grid points
+        \foreach \xc/\lab in {1.6/{x_{\im}}, 3.2/{x_{\imh}}, 4.8/{x_i}, 6.4/{x_{\iph}}, 8/{x_{\ip}}} {
+            \node at (\xc,0) {\small $\times$};
+            \node[anchor=base] at (\xc,-0.6) {$\lab$};
+        }
+    \end{tikzpicture}
+    \caption{Illustration of the CFL condition for the first version of Godunov's method.}
+    \label{fig:cfl_godunov}
+\end{figure}
+where $\lambda_{\textup{max}}$ is the largest absolute wave speed on the whole computational domain at time $t^n$ as defined in \eqref{eq:cfl_lambda}. To maintain the cell average structure at the new time level, the solution $\widetilde{U}(x,t^{n+1})$ is \emph{averaged} in the last step of the REA algorithm over each grid cell as
+\begin{equation}
+    \label{eq:godunov_average}
+    U^{n+1}_i = \frac{1}{\Dlx} \int_{C_i} \widetilde{U}(x,t^{n+1}) \dx.
+\end{equation}
+The procedure of Godunov's scheme is depicted in Fig.~\ref{fig:godunov}.
+\begin{figure}[htbp]
+    \centering
+    \begin{tikzpicture}[x=1.15cm, y=1cm]
+        % Riemann fans (shaded wave regions)
+        \fill[blue!15] (0.6,0.9) -- (0.6,2.5) -- (1.6,2.5) -- cycle;
+        \draw[blue!60!black] (0.6,0.9) -- (1.6,2.5);
+        \fill[blue!15] (4,0) -- (2.4,2.5) -- (5.2,2.5) -- cycle;
+        \draw[blue!60!black] (2.4,2.5) -- (4,0) -- (5.2,2.5);
+        \fill[blue!15] (8,0) -- (6.8,2.5) -- (9.6,2.5) -- cycle;
+        \draw[blue!60!black] (6.8,2.5) -- (8,0) -- (9.6,2.5);
+
+        % interfaces (dotted) and time level t^{n+1}
+        \draw[dotted, gray] (4,0) -- (4,2.5);
+        \draw[dotted, gray] (8,0) -- (8,2.5);
+        \draw[dashed] (0.6,2.5) -- (10.8,2.5);
+
+        % axes
+        \draw[->] (0.6,0) -- (11,0) node[right] {$x$};
+        \draw[->] (0.6,0) -- (0.6,3.3) node[above] {$t$};
+        \node[left] at (0.6,0) {$t^n$};
+        \node[left] at (0.6,2.5) {$t^{n+1}$};
+
+        % grid points
+        \foreach \xc/\lab in {2/{x_{\im}}, 4/{x_{\imh}}, 6/{x_i}, 8/{x_{\iph}}, 10/{x_{\ip}}} {
+            \node at (\xc,0) {\small $\times$};
+            \node[anchor=base] at (\xc,-0.6) {$\lab$};
+        }
+
+        % cell states
+        \node at (1.9,1.3) {$U^n_{\im}$};
+        \node at (6,1.3) {$U^n_i$};
+        \node at (10.2,1.3) {$U^n_{\ip}$};
+
+        % wave speeds
+        \node at (3.25,0.45) {$\lambda^-_{\imh}$};
+        \node at (4.75,0.45) {$\lambda^+_{\imh}$};
+        \node at (7.25,0.45) {$\lambda^-_{\iph}$};
+        \node at (8.75,0.45) {$\lambda^+_{\iph}$};
+
+        % Riemann solutions at t^{n+1}
+        \draw[decorate, decoration={brace, amplitude=6pt}] (2.4,2.6) -- (5.2,2.6)
+            node[midway, above=7pt] {$\cU_{\imh}\!\left(\frac{x - x_{\imh}}{\Dlt}\right)$};
+        \draw[decorate, decoration={brace, amplitude=6pt}] (6.8,2.6) -- (9.6,2.6)
+            node[midway, above=7pt] {$\cU_{\iph}\!\left(\frac{x - x_{\iph}}{\Dlt}\right)$};
+
+        % cell average over C_i
+        \draw[decorate, decoration={brace, amplitude=8pt}] (4,4.2) -- (8,4.2)
+            node[midway, above=10pt] {$\displaystyle \frac{1}{\Dlx} \int_{x_{\imh}}^{x_{\iph}} \widetilde{U}(x,t^{n+1}) \dx$};
+    \end{tikzpicture}
+    \caption{Illustration of the (exact) Godunov scheme.}
+    \label{fig:godunov}
+\end{figure}
+
+As we have seen previously, it is desirable to have a scheme in conservation form when approximating conservation laws. To see that Godunov's scheme fulfils this property, we analyse the solution $\widetilde{U}(x,t^{n+1})$ on cell $C_i$. Let $\lambda^-_{\iph}$ be the fastest wave speed from the Riemann problem at interface $x_{\iph}$ travelling into the cell $C_i$ from the right and $\lambda^+_{\imh}$ the fastest wave from the Riemann problem at $x_{\imh}$ travelling into the cell $C_i$ from the left, as illustrated in Fig.~\ref{fig:godunov}. We can divide the cell $C_i$ into three distinct intervals, on which
+\begin{equation}
+    \label{eq:godunov_three_intervals}
+    \widetilde{U}(x,t^{n+1}) =
+    \begin{cases}
+        \cU_{\imh}\left(\frac{x - x_{\imh}}{t - t^n}\right), & x \in \bigl[x_{\imh},\, x_{\imh} + \lambda^+_{\imh}\Dlt\bigr], \\[4pt]
+        U^n_i, & x \in \bigl[x_{\imh} + \lambda^+_{\imh}\Dlt,\, x_{\iph} - \lambda^-_{\iph}\Dlt\bigr], \\[4pt]
+        \cU_{\iph}\left(\frac{x - x_{\iph}}{t - t^n}\right), & x \in \bigl[x_{\iph} - \lambda^-_{\iph}\Dlt,\, x_{\iph}\bigr].
+    \end{cases}
+\end{equation}
+Since $\widetilde{U}(x,t^{n+1})$ is an exact solution of the local Riemann problem \eqref{eq:local_riemann} on $(t^n, t^{n+1}]$, integrating the equations \eqref{eq:conservation_law} on the three distinct intervals given in \eqref{eq:godunov_three_intervals} yields
+\begin{equation}
+    \label{eq:godunov_update}
+    U^{n+1}_i = U^n_i - \frac{\Dlt}{\Dlx} \Bigl( F\bigl(\cU_{\iph}(0)\bigr) - F\bigl(\cU_{\imh}(0)\bigr) \Bigr).
+\end{equation}
+To obtain \eqref{eq:godunov_update}, we have used that the Riemann solutions $\cU_{\imh}\left(\frac{0}{t - t^n}\right)$ and $\cU_{\iph}\left(\frac{0}{t - t^n}\right)$ at the interfaces are constant for $t \in (t^n, t^{n+1}]$.
+
+The update \eqref{eq:godunov_update} in conservation form is also known as the second formulation of Godunov's method, and it is easy to apply in practice. In addition, since the Riemann solutions are only evaluated at the interfaces, the quite restrictive CFL condition \eqref{eq:cfl_godunov} can be relaxed to allow the incoming waves to travel up to the whole distance $\Dlx$.
+
+\subsection{Godunov type scheme}
+\label{subsec:godunov_type}
+In practice, calculating the exact Riemann solution can be very complicated and computationally inefficient, as in the case of the Euler equations where the pressure is given by an implicit relation. Therefore, in \emph{Godunov type} schemes, the exact Riemann solution is replaced by an approximation. Like Godunov's scheme, schemes of Godunov type have to be consistent with the original conservation law. Therefore, an \emph{approximate Riemann solver} $U_{\cR}(x/t; U_i, U_{\ip})$ has to satisfy
+\begin{equation}
+    \label{eq:approx_rs_consistency}
+    U_{\cR}(x/t; U, U) = U, \quad \text{for all } U \in \Omega.
+\end{equation}
+In addition, it has to fulfil the \emph{integral consistency condition}
+\begin{equation}
+    \label{eq:integral_consistency}
+    \int_{x_i}^{x_{\ip}} U_{\cR}\left(\frac{x - x_{\iph}}{\Dlt}; U_i, U_{\ip}\right) \dx = \int_{x_i}^{x_{\ip}} \cU_{\iph}\left(\frac{x - x_{\iph}}{\Dlt}; U_i, U_{\ip}\right) \dx,
+\end{equation}
+where $\cU_{\iph}(x/t; U_i, U_{\ip})$ denotes the exact Riemann solution of \eqref{eq:local_riemann} on $(t^n, t^{n+1}]$. Analogously to Godunov's scheme, the approximate solution $\widetilde{U}_{\Delta}(x,t^{n+1})$ at the new time level $t^{n+1}$ is piecewise given by the local approximate Riemann solutions $U_{\cR}$ stemming from the Riemann problems at the interfaces $x_{\iph}$, $i = 1, \dots, N$. The cell averages on $C_i$ at $t^{n+1}$ are then updated by
+\begin{equation}
+    \label{eq:godunov_type_update}
+    \begin{split}
+        U^{n+1}_i &= \frac{1}{\Dlx} \int_{C_i} \widetilde{U}_{\Delta}(x,t^{n+1}) \dx \\
+        &= \frac{1}{\Dlx} \int_{x_{\imh}}^{x_i} U_{\cR}\left(\frac{x - x_{\imh}}{\Dlt}; U^n_{\im}, U^n_i\right) \dx \\
+        &\qquad + \frac{1}{\Dlx} \int_{x_i}^{x_{\iph}} U_{\cR}\left(\frac{x - x_{\iph}}{\Dlt}; U^n_i, U^n_{\ip}\right) \dx.
+    \end{split}
+\end{equation}
+To be able to apply the Lax--Wendroff theorem in case of convergence, we conclude the introduction to Godunov type methods with the derivation of their conservation form. We reformulate the integral consistency condition \eqref{eq:integral_consistency} by integrating the Riemann problem \eqref{eq:local_riemann} on $[x_i, x_{\ip}] \times (t^n, t^{n+1}]$. For the exact solution $\cU_{\iph}$, it follows that
+\begin{equation}
+    \label{eq:integrated_riemann}
+    \begin{split}
+        &\int_{x_i}^{x_{\ip}} \cU_{\iph}\left(\frac{x - x_{\iph}}{\Dlt}; U_i, U_{\ip}\right) \dx \\
+        &\qquad = \int_{x_i}^{x_{\ip}} U^0(x) \dx
+        - \int_{t^n}^{t^{n+1}} F\left(\cU_{\iph}\left(\frac{\Dlx}{2(t - t^n)}; U_i, U_{\ip}\right)\right) \dd t \\
+        &\qquad\qquad + \int_{t^n}^{t^{n+1}} F\left(\cU_{\iph}\left(-\frac{\Dlx}{2(t - t^n)}; U_i, U_{\ip}\right)\right) \dd t,
+    \end{split}
+\end{equation}
+where $U^0$ is the initial data of the local Riemann problem \eqref{eq:local_riemann}. From this initial condition we obtain immediately
+\begin{equation}
+    \label{eq:integrated_initial_data}
+    \int_{x_i}^{x_{\ip}} U^0(x) \dx = \frac{\Dlx}{2} \left(U^n_i + U^n_{\ip}\right).
+\end{equation}
+The CFL condition \eqref{eq:cfl_godunov} of Godunov's scheme ensures that
+\begin{equation}
+    \label{eq:riemann_cell_centres}
+    \cU_{\iph}\left(-\frac{\Dlx}{2(t - t^n)}; U_i, U_{\ip}\right) = U^n_i
+    \quad \text{and} \quad
+    \cU_{\iph}\left(\frac{\Dlx}{2(t - t^n)}; U_i, U_{\ip}\right) = U^n_{\ip}
+\end{equation}
+for all $t \in (t^n, t^{n+1}]$. Hence, we can determine the flux integrals in \eqref{eq:integrated_riemann}. Using the integral consistency condition \eqref{eq:integral_consistency}, we obtain for the approximate Riemann solver
+\begin{equation}
+    \label{eq:approx_rs_integral}
+    \begin{split}
+        &\frac{1}{\Dlx} \int_{x_i}^{x_{\ip}} U_{\cR}\left(\frac{x - x_{\iph}}{\Dlt}; U_i, U_{\ip}\right) \dx \\
+        &\qquad = \frac{1}{2}\left(U^n_i + U^n_{\ip}\right) - \frac{\Dlt}{\Dlx}\left(F(U^n_{\ip}) - F(U^n_i)\right).
+    \end{split}
+\end{equation}
+The update of the cell average \eqref{eq:godunov_type_update} can then be expressed as
+\begin{equation}
+    \label{eq:godunov_type_update_rewritten}
+    \begin{split}
+        U^{n+1}_i &= \frac{1}{2}\left(U^n_i + U^n_{\ip}\right) - \frac{\Dlt}{\Dlx}\left(F(U^n_{\ip}) - F(U^n_i)\right) \\
+        &\qquad + \frac{1}{\Dlx} \int_{x_{\imh}}^{x_i} U_{\cR}\left(\frac{x - x_{\imh}}{\Dlt}; U_{\im}, U_i\right) \dx \\
+        &\qquad - \frac{1}{\Dlx} \int_{x_{\iph}}^{x_{\ip}} U_{\cR}\left(\frac{x - x_{\iph}}{\Dlt}; U_i, U_{\ip}\right) \dx.
+    \end{split}
+\end{equation}
+Defining the numerical flux as
+\begin{equation}
+    \label{eq:right_numerical_flux}
+    \begin{split}
+        &\cF(U^n_i, U^n_{\ip}) \\
+        &\qquad = F(U^n_{\ip}) - \frac{\Dlx}{2\Dlt}\left(U^n_{\ip} - \frac{2}{\Dlx} \int_{x_{\iph}}^{x_{\ip}} U_{\cR}\left(\frac{x - x_{\iph}}{\Dlt}; U_i, U_{\ip}\right) \dx\right),
+    \end{split}
+\end{equation}
+we find the conservation form of the Godunov type scheme as
+\begin{equation}
+    \label{eq:godunov_type_conservative}
+    U^{n+1}_i = U^n_i - \frac{\Dlt}{\Dlx}\left(\cF(U^n_i, U^n_{\ip}) - \cF(U^n_{\im}, U^n_i)\right).
+\end{equation}
+To arrive at the numerical flux \eqref{eq:right_numerical_flux}, we have reformulated the right local Riemann solution in \eqref{eq:godunov_type_update_rewritten} in terms of the integral consistency \eqref{eq:approx_rs_integral}. Therefore, $\cF$ is also called the right numerical flux. An equivalent numerical flux formulation can be obtained if the left local Riemann solution is reformulated instead. This yields the following left numerical flux
+\begin{equation}
+    \label{eq:left_numerical_flux}
+    \overline{\cF}(U^n_i, U^n_{\ip}) = F(U^n_i) + \frac{\Dlx}{2\Dlt}\left(U^n_i - \frac{2}{\Dlx} \int_{x_i}^{x_{\iph}} U_{\cR}\left(\frac{x - x_{\iph}}{\Dlt}; U_i, U_{\ip}\right) \dx\right).
+\end{equation}
+Both flux definitions are consistent, and as soon as the integral consistency condition is satisfied by the approximate Riemann solver $U_{\cR}$, the fluxes fulfil the so-called \emph{conservativity identity}
+\begin{equation}
+    \label{eq:conservativity_identity}
+    \cF(U_i, U_{\ip}) = \overline{\cF}(U_i, U_{\ip}).
+\end{equation}
+
+Finding approximate Riemann solvers is still an active field of research. A well-known example is the HLL scheme, which was developed by Harten, Lax and van Leer \cite{HLL1983upstream}. It is based on an approximate Riemann solver with a simplified wave structure that consists only of the slowest and fastest wave speeds arising in the Riemann fan. This means that an expression for only one intermediate state has to be found. Consequently, when looking at the Euler equations, the acoustic waves have a reasonable resolution, whereas the contact wave in between is quite diffusive. To correct this, a modification called the HLLC scheme was proposed \cite{TSS1994restoration}, which reintroduces the contact wave into the approximate Riemann solver. This generates two unknown intermediate states and is thus closer to the true wave structure. The intermediate states can be determined by using additional knowledge of the Riemann invariants across the middle wave, allowing for a better description of the contact wave. See \cite{T2019HLLC} for a short review of HLLC schemes for different conservation and balance laws.
+
+\section{Second order reconstructions}
+\label{sec:second_order}
+Godunov's and the Godunov type schemes developed in the previous sections are first order accurate. In space, this is mainly connected to the fact that, in the reconstruction step of the REA algorithm, the piecewise polynomial function $\widetilde{U}(x,t^n) = \widetilde{U}^n(x)$ coincides with the constant cell average $U^n_i$ on cell $C_i$, which is a conservative first order reconstruction. To ensure the conservation property of the scheme, the reconstructed piecewise polynomial function $\widetilde{U}^n(x)$ has to be conservative, that is
+\begin{equation}
+    \label{eq:conservative_reconstruction}
+    \frac{1}{\Dlx} \int_{C_i} \widetilde{U}^n(x) \dx = U^n_i.
+\end{equation}
+To find a good second order reconstruction, we follow, for simplicity in one dimension, the MUSCL approach (Monotonic Upstream-centred Scheme for Conservation Laws) \cite{vL1979towards}. The MUSCL approach can be straightforwardly extended to multiple dimensions using the notion of split dimensional Riemann problems and applying the reconstruction along each direction separately. The stencil is the same as for the first order scheme and is depicted in Fig.~\ref{fig:stencil_1d}.
+\begin{figure}[htbp]
+    \centering
+    \begin{tikzpicture}[x=2.4cm, y=2.4cm]
+        % stencil cells and the updated cell
+        \fill[blue!10] (0,0) rectangle (3,0.9);
+        \fill[blue!30] (1,0) rectangle (2,0.9);
+
+        % grid
+        \draw[gray] (0,0) rectangle (3,0.9);
+        \foreach \c in {1,2}
+            \draw[gray] (\c,0) -- (\c,0.9);
+
+        % cell centres
+        \fill[blue] (1.5,0.45) circle (2pt);
+        \foreach \xc in {0.5, 2.5}
+            \fill[blue!40] (\xc,0.45) circle (2pt);
+
+        % interface fluxes
+        \begin{scope}[red, thick, <->, >=stealth]
+            \draw (0.8,0.45) -- (1.2,0.45);
+            \draw (1.8,0.45) -- (2.2,0.45);
+        \end{scope}
+        \node[red, above] at (1,0.9) {$\cF_{\imh}$};
+        \node[red, above] at (2,0.9) {$\cF_{\iph}$};
+
+        % axis ticks and labels
+        \foreach \t/\lab in {0.5/{x_{\im}}, 1/{x_{\imh}}, 1.5/{x_i}, 2/{x_{\iph}}, 2.5/{x_{\ip}}} {
+            \draw (\t,-0.05) -- (\t,-0.15);
+            \node[anchor=base] at (\t,-0.4) {$\lab$};
+        }
+
+        % legend
+        \draw[gray, fill=blue!30] (3.3,0.6) rectangle (3.55,0.85);
+        \fill[blue] (3.425,0.725) circle (2pt);
+        \node[right] at (3.6,0.725) {average $U_i$};
+        \draw[gray, fill=blue!10] (3.3,0.05) rectangle (3.55,0.3);
+        \fill[blue!40] (3.425,0.175) circle (2pt);
+        \node[right] at (3.6,0.175) {stencil cells};
+    \end{tikzpicture}
+    \caption{Update of the cell average $U_i$ in one dimension. The fluxes $\cF_{\imh}$ and $\cF_{\iph}$ along the interfaces are obtained by solving the local Riemann problems at $x_{\imh}$ and $x_{\iph}$.}
+    \label{fig:stencil_1d}
+\end{figure}
+
+We construct a linear function with slope $\sigma_i$ on cell $C_i$ based on the cell averages $U^n_i$ as follows
+\begin{equation}
+    \label{eq:muscl_linear}
+    \widetilde{U}^n(x) = U^n_i + \sigma_i (x - x_i) \quad \text{for } x \in (x_{\imh}, x_{\iph}),
+\end{equation}
+which has the conservation property \eqref{eq:conservative_reconstruction} independently of the slopes $\sigma_i$. We immediately see that $\widetilde{U}^n(x_i) = U^n_i$. The values of the one-sided limits $x \to x^+_{\imh}$ and $x \to x^-_{\iph}$ are called the inner \emph{interface values} and are given by
+\begin{equation}
+    \label{eq:interface_values}
+    U^+_{\imh} = U^n_i - \sigma_i \frac{\Dlx}{2} \quad \text{and} \quad U^-_{\iph} = U^n_i + \sigma_i \frac{\Dlx}{2}.
+\end{equation}
+Since the slopes $\sigma_i$ are a first order approximation of $\d_x U(x,t^n)$ of the true solution, we find with a Taylor expansion
+\begin{equation}
+    \label{eq:interface_values_accuracy}
+    U^+_{\imh} = U(x_{\imh}, t^n) + \bigO(\Dlx^2) \quad \text{and} \quad U^-_{\iph} = U(x_{\iph}, t^n) + \bigO(\Dlx^2).
+\end{equation}
+This means that the interface values obtained by the reconstruction \eqref{eq:muscl_linear} are second order accurate. The Riemann problem that has to be solved is now based on the left and right inner interface values
+\begin{equation}
+    \label{eq:riemann_reconstructed}
+    \begin{cases}
+        \d_t U + \d_x F(U) = 0, \\
+        U^0(x) = \begin{cases}
+            U^-_{\iph} & \text{if } x < x_{\iph}, \\
+            U^+_{\iph} & \text{if } x > x_{\iph}.
+        \end{cases}
+    \end{cases}
+\end{equation}
+A Godunov type scheme for a numerical flux $\cF$, based on an approximate Riemann solution for \eqref{eq:riemann_reconstructed}, is then given by
+\begin{equation}
+    \label{eq:second_order_scheme}
+    U^{n+1}_i = U^n_i - \frac{\Dlt}{\Dlx}\left(\cF\left(U^-_{\iph}, U^+_{\iph}\right) - \cF\left(U^-_{\imh}, U^+_{\imh}\right)\right).
+\end{equation}
+The scheme is second order accurate in space and only first order accurate in time.
+To completely determine the linear function $\widetilde{U}^n(x)$, we need to find the slopes $\sigma_i$. Therefore, we define the left and right slopes on cell $C_i$ as
+\begin{equation}
+    \label{eq:left_right_slopes}
+    \sigma_L = \frac{1}{\Dlx}\left(U^n_i - U^n_{\im}\right), \qquad \sigma_R = \frac{1}{\Dlx}\left(U^n_{\ip} - U^n_i\right).
+\end{equation}
+A natural choice would be centred slopes due to symmetry
+\begin{equation}
+    \label{eq:centred_slopes}
+    \sigma_i = \frac{\sigma_L + \sigma_R}{2} = \frac{U^n_{\ip} - U^n_{\im}}{2\Dlx},
+\end{equation}
+or upwind slopes
+\begin{equation}
+    \label{eq:upwind_slopes}
+    \sigma_i = \sigma_R = \frac{U^n_{\ip} - U^n_i}{\Dlx}, \qquad \sigma_i = \sigma_L = \frac{U^n_i - U^n_{\im}}{\Dlx},
+\end{equation}
+which yield a centred three point stencil. Unfortunately, both choices are known to induce spurious oscillations, especially when calculating shock solutions, due to over- or undershoots produced by the reconstruction. Therefore, so-called \emph{slope limiters} can be used, which have the task of preventing the appearance of those over- and undershoots in the numerical solution. Consequently, spurious oscillations can be reduced or completely avoided. The slope limiter that is used throughout this thesis is the \emph{minmod limiter}, which is defined as
+\begin{equation}
+    \label{eq:minmod}
+    \sigma_i = \operatorname{minmod}(\sigma_L, \sigma_R) =
+    \begin{cases}
+        \min(\sigma_L, \sigma_R) & \text{if } \sigma_L, \sigma_R \geq 0, \\
+        \max(\sigma_L, \sigma_R) & \text{if } \sigma_L, \sigma_R \leq 0, \\
+        0 & \text{otherwise}.
+    \end{cases}
+\end{equation}
+The minmod function is only one possibility to achieve an explicit, oscillation-free second order scheme.
+
+Reconstructions using centred slopes \eqref{eq:centred_slopes} and minmod slopes \eqref{eq:minmod} are compared in Fig.~\ref{fig:centred_vs_minmod}. We see from the definition \eqref{eq:minmod} that using minmod slopes preserves the minimum and maximum of the cell average values over the computational domain by setting the slope $\sigma_i$ to zero whenever the signs of the left and right slopes $\sigma_L, \sigma_R$ on cell $C_i$ differ. This leads to a reduction of the order near maxima or minima. In contrast, the interface values reconstructed with centred slopes under- and overshoot the minimum and maximum of the numerical solution. This becomes problematic when an upper or lower bound of certain variables has to be preserved by the scheme.
+\begin{figure}[htbp]
+    \centering
+    % Cell averages (Delta x = 2): U_{i-2} = 1.9, U_{i-1} = 3.6, U_i = 2.7, U_{i+1} = 1.3, U_{i+2} = 1.7.
+    % Interface values follow from (2.43) (centred) and (2.45) (minmod).
+    \begin{tikzpicture}[x=1.7cm, y=1.1cm]
+        % cell averages
+        \foreach \xa/\xb/\h in {-1/0/1.9, 0/2/3.6, 2/4/2.7, 4/6/1.3, 6/7/1.7} {
+            \fill[blue!7] (\xa,0) rectangle (\xb,\h);
+            \draw[blue!30] (\xa,\h) -- (\xb,\h);
+        }
+        \node[blue] at (1,2.2) {$U^n_{\im}$};
+        \node[blue] at (3,1.4) {$U^n_i$};
+        \node[blue] at (5,0.55) {$U^n_{\ip}$};
+
+        % cell interfaces
+        \foreach \xe in {0,2,4,6}
+            \draw[dashed] (\xe,0) -- (\xe,4.4);
+
+        % minmod slopes (red)
+        \begin{scope}[red, <->, >=stealth]
+            \draw (0,3.6)  -- (2,3.6);
+            \draw (2,3.15) -- (4,2.25);
+            \draw (4,1.3)  -- (6,1.3);
+        \end{scope}
+        % centred slopes (black)
+        \begin{scope}[<->, >=stealth]
+            \draw (0,3.4)   -- (2,3.8);
+            \draw (2,3.275) -- (4,2.125);
+            \draw (4,1.55)  -- (6,1.05);
+        \end{scope}
+
+        % interface value labels
+        \node[anchor=south west] at (0,4.3) {$U^+_{i-\frac{3}{2}}$};
+        \node[anchor=south east] at (2,4.3) {$U^-_{\imh}$};
+        \node[anchor=south west] at (2,4.3) {$U^+_{\imh}$};
+        \node[anchor=south east] at (4,4.3) {$U^-_{\iph}$};
+        \node[anchor=south west] at (4,4.3) {$U^+_{\iph}$};
+        \node[anchor=south east] at (6,4.3) {$U^-_{i+\frac{3}{2}}$};
+
+        % x-axis, cell centres and labels
+        \draw[->] (-1,0) -- (7.3,0) node[right] {$x$};
+        \foreach \xc in {1,3,5}
+            \node at (\xc,0) {\small $\times$};
+        \node at (1,3.6) {\small $\times$};
+        \node at (3,2.7) {\small $\times$};
+        \node at (5,1.3) {\small $\times$};
+        \foreach \xl/\lab in {0/{x_{i-\frac{3}{2}}}, 1/{x_{\im}}, 2/{x_{\imh}}, 3/{x_i},
+                              4/{x_{\iph}}, 5/{x_{\ip}}, 6/{x_{i+\frac{3}{2}}}}
+            \node[anchor=base] at (\xl,-0.6) {$\lab$};
+    \end{tikzpicture}
+    \caption{Second order reconstruction of interface values; red: minmod slopes, black: centred slopes. The reconstruction with centred slopes overshoots the maximum value $U^n_{\im}$ and undershoots the minimum $U^n_{\ip}$, whereas the maximum and minimum values are preserved by the reconstruction using the minmod limiter.}
+    \label{fig:centred_vs_minmod}
+\end{figure}
+
+In the context of the EPB model \eqref{eq:epb_mass_scaled}--\eqref{eq:epb_poisson_scaled}, this concerns the positivity of the ion density $\rho$. To ensure $\rho > 0$ throughout the simulation, we can profit from the property of the minmod limiter to keep the interface values of the density positive. We remark that the set of physical states for the EPB model, given by
+\begin{equation}
+    \label{eq:physical_states}
+    \Omega_{\textup{phy}} = \left\{ U = (\rho, \rho u) \in \Omega \subset \R^2 : \rho > 0 \right\},
+\end{equation}
+is a \emph{convex invariant domain}. This means that if $U^0(x) \in \Omega_{\textup{phy}}$, then it follows that $U(x,t) \in \Omega_{\textup{phy}}$ for all $x \in I \subset \R$, $t > 0$. A numerical scheme preserves the convex invariant domain $\Omega_{\textup{phy}}$ if $U^n_i \in \Omega_{\textup{phy}}$ implies $U^{n+1}_i \in \Omega_{\textup{phy}}$ for all $i = 1, \dots, N$ under some CFL condition.
+
+\section{Time integration methods}
+\label{sec:time_integration}
+So far, we have focused on the spatial accuracy of the numerical scheme. To extend the scheme \eqref{eq:second_order_scheme} to second order accuracy in time, we can use time integration concepts from the theory of ordinary differential equations (ODEs). Therefore, we integrate the conservation law \eqref{eq:conservation_law} on cell $C_i$ and write it as a system of ODEs in time
+\begin{equation}
+    \label{eq:semi_discrete_ode}
+    \d_t U_i(t) = -\cL_i\bigl(U(t)\bigr).
+\end{equation}
+with
+\begin{equation*}
+    U_i(t) \approx \frac{1}{\Dlx} \int_{C_i} U(x,t) \dx \quad \text{and} \quad \cL_i\bigl(U(t)\bigr) \approx \frac{1}{\Dlx}\Bigl(F\bigl(U(x_{\iph},t)\bigr) - F\bigl(U(x_{\imh},t)\bigr)\Bigr).
+\end{equation*}
+Depending on the properties of the right hand side function $\cL_i$, which contains the flux function, explicit, implicit or implicit-explicit (IMEX) numerical time integrators can be applied.
+
+A popular choice to solve \eqref{eq:semi_discrete_ode} with a non-stiff right hand side are explicit Runge--Kutta (RK) methods, since they are available for high orders and are easily applicable. For a second order scheme, the Heun method is widely used. It belongs to the class of predictor-corrector methods. To evolve data from $t^n$ to $t^n + \Dlt$, the solution is predicted using a forward Euler scheme \eqref{eq:fv_scheme} and then corrected using the trapezoidal rule. In total, it is given by
+\begin{equation}
+    \label{eq:heun}
+    \begin{split}
+        U^{(1)}_i &= U^n_i - \Dlt\, \cL_i\left(U^n\right), \\
+        U^{(2)}_i &= U^{(1)}_i - \Dlt\, \cL_i\left(U^{(1)}\right), \\
+        U^{n+1}_i &= \frac{1}{2}\left(U^n_i + U^{(2)}_i\right).
+    \end{split}
+\end{equation}
+The time step $\Dlt$ is determined by the CFL condition of the first Euler step when computing $U^{(1)}_i$. When computing the second stage $U^{(2)}$, the CFL condition is not necessarily fulfilled. A modification of the Heun method which allows different time increments for each Euler step was proposed in \cite{ABF2019numerical}. It is also second order accurate and given by
+\begin{equation}
+    \label{eq:modified_heun}
+    \begin{split}
+        U^{(1)}_i &= U^n_i - \Dlt_1\, \cL_i\left(U^n\right), \\
+        U^{(2)}_i &= U^{(1)}_i - \Dlt_2\, \cL_i\left(U^{(1)}\right), \\
+        U^{n+1}_i &= \left(1 - \frac{2\Dlt_1 \Dlt_2}{(\Dlt_1 + \Dlt_2)^2}\right) U^n_i + \frac{2\Dlt_1 \Dlt_2}{(\Dlt_1 + \Dlt_2)^2}\, U^{(2)}_i.
+    \end{split}
+\end{equation}
+The time steps $\Dlt_1$ and $\Dlt_2$ are chosen in accordance with the CFL conditions of the first and second step, respectively. For fixed $\Dlt_1 = \Dlt_2 = \Dlt$, we recover Heun's method \eqref{eq:heun}. The final time increment is given by
+\begin{equation}
+    \label{eq:modified_heun_dt}
+    \Dlt = \frac{2\Dlt_1 \Dlt_2}{\Dlt_1 + \Dlt_2}.
+\end{equation}
+Since the final update of \eqref{eq:modified_heun} is a convex combination of the states $U^n_i \in \Omega_{\textup{phy}}$ and $U^{(2)}_i$, which is obtained by subsequent first order updates that lie in $\Omega_{\textup{phy}}$, this scheme also preserves invariant domains.
+
+As we have seen when deriving Godunov's scheme, the CFL condition for an explicit scheme depends on the largest absolute value of the wave speeds arising in the Riemann fan. Explicit schemes become very costly when the time step is strongly restricted due to stability requirements. For the EPB model \eqref{eq:epb_mass_scaled}--\eqref{eq:epb_poisson_scaled}, this problem of stiffness arises in the quasineutral regime $\lambda \to 0$, where $\lambda$ is the scaled Debye length \eqref{eq:debye_len}. As mentioned in Chapter~\ref{sec:introduction}, standard explicit schemes have to resolve the Debye length, i.e.\ $\Dlt, \Dlx = \bigO(\lambda)$, to avoid numerical instabilities. Since $\lambda$ is usually small and may vary by orders of magnitude within the computational domain, the resulting time step becomes prohibitively small.
+
+An option to circumvent such a restrictive CFL condition is the use of implicit schemes. They have the advantage that the time step can be chosen unconditionally large. Keeping in mind the non-linear character of the EPB model, using an implicit scheme means solving a non-linear implicit system in each time step. This requires iterative methods like the Newton algorithm, which is very costly since in each step the Jacobian of the residual and large matrix-vector products have to be calculated. In addition, to ensure a good quality of the numerical solution, the time step cannot be chosen arbitrarily large but has to be oriented at the focus of the numerical simulation. In the quasineutral regime of the EPB model, we are not interested in the fast electrostatic dynamics at the scale of the Debye length, but rather in the slower dynamics of the ICE limit. Indeed, for $\lambda = 0$ the Poisson equation \eqref{eq:epb_poisson_scaled} reduces to $\rho = e^{\phi}$, so that $\rho\, \d_x \phi = \d_x e^{\phi} = \d_x \rho$. The momentum equation \eqref{eq:epb_momentum_scaled} then contains the isothermal pressure $\rho$ with sound speed $1$, and the wave speeds of the limit system are $u \pm 1$. Therefore, a CFL restriction
+\begin{equation}
+    \label{eq:cfl_ice}
+    \frac{\Dlt}{\Dlx} \leq \frac{\tilde{c}}{\max_i \left(|u^n_i| + 1\right)},
+\end{equation}
+where $\tilde{c}$ is a positive constant, independent of $\lambda$, would be sufficient to follow the slow dynamics. This can be achieved by using an IMEX approach, where $\cL_i$ in the ODE \eqref{eq:semi_discrete_ode} is split into two parts $\cL^{\textup{ex}}_i$ and $\cL^{\textup{im}}_i$, which are integrated explicitly and implicitly in time, respectively:
+\begin{equation}
+    \label{eq:imex_split}
+    \d_t U_i(t) = -\cL^{\textup{ex}}_i\bigl(U(t)\bigr) - \cL^{\textup{im}}_i\bigl(U(t)\bigr).
+\end{equation}
+A first order scheme consisting of a forward and a backward Euler step is given by
+\begin{equation}
+    \label{eq:imex_euler}
+    U^{n+1}_i = U^n_i - \Dlt\, \cL^{\textup{ex}}_i\left(U^n\right) - \Dlt\, \cL^{\textup{im}}_i\left(U^{n+1}\right).
+\end{equation}
+The CFL condition associated with the IMEX scheme \eqref{eq:imex_euler} is based on the fastest wave speeds associated with $\cL^{\textup{ex}}_i$. To obtain a CFL condition independent of $\lambda$ for the EPB model, the terms associated with the stiff electrostatic coupling at the scale of the Debye length have to be treated implicitly. The main challenge consists in identifying those terms while avoiding the solution of a non-linear implicit system at the same time.
+
+% \section{Source terms}
+% \label{sec:source_terms}
+% We consider a one-dimensional initial value problem for a balance law of the following form
+% \begin{equation}
+%     \label{eq:balance_law}
+%     \begin{split}
+%         \d_t U(x,t) + \d_x F\bigl(U(x,t)\bigr) &= S\bigl(U(x,t)\bigr) \d_x Z(x), \\
+%         \d_t Z(x) &= 0, \\
+%         U^0(x) &= U(x,0).
+%     \end{split}
+% \end{equation}
