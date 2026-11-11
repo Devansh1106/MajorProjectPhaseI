@@ -4,7 +4,7 @@
 The Euler-Poisson-Boltzmann (EPB) model describes the plasma ions through a system of pressureless gas dynamics equations subjected to an electrostatic force. The electrostatic potential is related to the ion and electron densities thorugh the Poisson equation. The Boltzmann relation provides a non-linear relationship between the potential and the electron density which allows to close the system. More precisely, the Euler-Poisson-Boltzmann model is written as 
 \begin{align}
     \d_t \rho + \divg (\rho u) &= 0 \label{eq:epb_mass} \\
-    m(\d_t (\rho u))\, + \divg (\rho u \otimes u)) &= -e \rho \grad\phi \label{eq:epb_momentum} \\
+    m(\d_t (\rho u)\, + \divg (\rho u \otimes u)) &= -e \rho \grad\phi \label{eq:epb_momentum} \\
     - \D\phi &= \frac{e}{\eps_0} \left( \rho - \rho^* \exp\left( \frac{e\phi}{k_B T}\right) \right) \label{eq:epb_poisson}
 \end{align}
 Here, $\rho(x,t) \geq 0, u(x,t) \in \R^d$ and $\phi(x,t) \in \R$ stand for the ion density, ion velocity and electric potential respectively, which depend on the space-variable $x \in \R^d$ and on the time $t \geq 0$. We suppose that the ions bear a single positive elementary charge $e$ and we denote by $m$, their mass. The electron temperature $T$ is supposed uniform and constant in time. $\eps_0$ and $k_B$ respectively refer to the vacuum permittivity and the Boltzmann constant. The operators $\grad$, $\divg$ and $\D$ are respectively the gradient, divergence and Laplace operators and $u \otimes u$ denotes the tensor product of the vector $u$ with itself. $\rho^*$ is usually fixed by either imposing zero total charge
@@ -16,7 +16,7 @@ or by assuming that the net charge is zero at a given point $x^*$ (for instance 
 \[
     \rho(x^*, t) - \rho^* \exp \left(\frac{e \phi(x^*,t)}{k_B T}\right) = 0.
 \]
-For simplicity, this thesis is restricted to dimension $1$. The ion pressure force is neglected. This is a commonly made assumption in plasma physics \cite{chen1974ipp,krall1986ppp} for elementary text books of plasma physics. Additionally, the pressureless system has interesting multi-valued solutions which are lost in the case of the non-pressureless model \cite{BC1998kinetic,LHS2003computational, SS2003level, SHSY2005computing, XJSJ2004eulerian, HM2004kdv, HZ2007computing,HZ2007field}.
+The ion pressure force is neglected. This is a commonly made assumption in plasma physics \cite{chen1974ipp,krall1986ppp} for elementary text books of plasma physics. Additionally, the pressureless system has interesting multi-valued solutions which are lost in the case of the non-pressureless model \cite{BC1998kinetic,LHS2003computational, SS2003level, SHSY2005computing, XJSJ2004eulerian, HM2004kdv, HZ2007computing,HZ2007field}.
 
 If the quasi-neutral assumption is made, the Poisson equation \eqref{eq:epb_poisson} is replaced by the constraint of zero local charge:
 \[
@@ -40,16 +40,21 @@ The passage from EPB to ICE can be understood by a suitable scaling of the model
 \end{equation}
 where $L$ is the typical size of the system under consideration. $\lambda_D$ measures the spatial scale associated with the electrostatic interaction between the particles. The dimensionless parameter $\lambda$ is usually small, which formalizes the fact that the electrostatic interaction occurs at spatial scales which are much smaller than the usual scales of interest. However, there are situations, for instance in boundary layers, or at the plasma-vacuum interface, where the electrostatic interaction scale must be taken into account. This means that the choice of the relevant macroscopic length L may depend on the location inside the system and that in general, the parameter $\lambda$ may vary by orders of magnitude from one part of the domain to another one. The scaling will be presented in more details in Sect.~\ref{sec:epb_scaling}.
 
-This thesis is concerned with discretization methods for the EPB model in situations where $\lambda$ can vary from order one to very small values. Therefore, the targeted schemes to solve the EPB system must correctly capture the transition from the EPB to the ICE models.
+This thesis is concerned with discretization methods for the EPB model in situations where $\lambda$ can vary from order one to very small values. Therefore, the targeted schemes to solve the EPB system must correctly capture the transition from the EPB to the ICE models. For simplicity, this thesis is restricted to dimension $1$. 
 
 The goal of this thesis is to propose and analyze two schemes for the EPB model which provide the correct ICE limit when $\lambda \to 0$: one is of first order and the other one is the second order scheme. The thesis contains the proofs for positivity and energy stability for both the schemes. For first order scheme, the proofs are provided for both semi-discrete and fully-discrete version while for second order proofs are provided for semi-discrete version only. There are a few challenges for the EPB system. Firstly, it is a pressureless gas dynamics model, which is weakly unstable and can produce delta concentrations (see e.g. \cite{F1994ZeroPressure, YE1998Sticky, FF1999Duality, GH2003Formation,GH2004Concentration}). Secondly, the standard explicit schemes require the time step $\D t$ and spatial grid $\D x$ to fully resolve the Debye length ($\lambda$) i.e. $\D t, \D x = {\cal O}(\lambda)$, to avoid numerical instabilities. Moreover, the hyperbolic conservation laws naturally produce shocks and discontinuities so in the dispersive regime ($\lambda \sim {\cal O}(1)$), where the EPB system is hyperbolic coupled with an elliptic equation, produces high-frequency plasma oscillations. Furthermore, in the near-vacumm or low-density plasma regimes, the highly stiff coupling triggers non-physical negative densities. This leads to a new challenge which is to devise numerical fluxes that enfore positivity preservation of the ion mass density while simultaneously are energy stable across both the dispersive and quasineutral regimes.
 
-The Euler-Poisson-Boltzmann model has been analyzed in the context of sheath dynamics \cite{HM2004kdv} and multi-valued solutions have been computed using level set methods \cite{HZ2007computing, HZ2007field}. Numerical schemes for the quasi-neutral limit of plasma problems has been the subject of vast literatur, mostly for the Vlasov-Poisson equation and for Particle-in-Cell (PIC) methods \cite{BAF1982Implicit, BBF1983Direct,R1981Implicit,R1983ImplicitPIC}. For fluid models of plasmas, the literature is comparatively less abundant. The pioneeing work is \cite{S1992Stability}, and more recently to \cite{HNSD2001NewAlgorithm, UJ2003Approximate,PMD1999Conservative,RC1995Approximation}. Moreover, AP-schemes for the two-fluid Euler-Poisson model \cite{PPM2007Asymptotic, PJM2008Analysis} or Vlasov-Poisson model \cite{RNPS2009Asymptotically, PFLAM2010Asymptotic} in the quasineutral limit has been proposed. The drift-fluid limit of magnetized plasmas has also been considered \cite{PFAM2009Asymptotic, PFC2010Anisotropic} as well as other applications such as small Mach-number flows \cite{PM2011AllSpeed}.
+The Euler-Poisson-Boltzmann model has been analyzed in the context of sheath dynamics \cite{HM2004kdv} and multi-valued solutions have been computed using level set methods \cite{HZ2007computing, HZ2007field}. Numerical schemes for the quasi-neutral limit of plasma problems has been the subject of vast literature, mostly for the Vlasov-Poisson equation and for Particle-in-Cell (PIC) methods \cite{BAF1982Implicit, BBF1983Direct,R1981Implicit,R1983ImplicitPIC}. For fluid models of plasmas, the literature is comparatively less abundant. The pioneeing work is \cite{S1992Stability}, and more recently to \cite{HNSD2001NewAlgorithm, UJ2003Approximate,PMD1999Conservative,RC1995Approximation}. Moreover, AP-schemes for the two-fluid Euler-Poisson model \cite{PPM2007Asymptotic, PJM2008Analysis} or Vlasov-Poisson model \cite{RNPS2009Asymptotically, PFLAM2010Asymptotic} in the quasineutral limit has been proposed. The drift-fluid limit of magnetized plasmas has also been considered \cite{PFAM2009Asymptotic, PFC2010Anisotropic} as well as other applications such as small Mach-number flows \cite{PM2011AllSpeed}.
 
 \section{The EPB Model and the Scaling}
 \label{sec:epb_scaling}
 
-In this section, the derivation of the EPB model from the two fluid Euler-Poisson system is presented and its scaling has been introduced. For the derivation, our focus will be restricted to one-dimensional models.
+In this section, the derivation of the EPB model from the two fluid Euler-Poisson system is presented and its scaling has been introduced. For the derivation, our focus will be restricted to one-dimensional models. The one-dimensional model is given by
+\begin{align}
+    \d_t \rho + \d_x (\rho u) &= 0, \label{eq:epb_mass_1d} \\
+    m(\d_t (\rho u) + \d_x (\rho u^2)) &= -e \rho \d_x\phi, \label{eq:epb_momentum_1d} \\
+    - \d_x^2\phi &= \frac{e}{\eps_0} \left( \rho - \rho^* \exp\left( \frac{e\phi}{k_B T}\right) \right), \label{eq:epb_poisson_1d}
+\end{align}
 
 \subsection{Derivation of the EPB Model}
 \label{subsec:epb_deriv}
@@ -58,7 +63,7 @@ This thesis considers a plasma composed of two species of charged particles: pos
     \d_t \rho_i + \d_x(\rho_i u_i) &= 0 \label{eq:epb_mass_ion}\\
     m_i(\d_t (\rho_i u_i) + \d_x (\rho_i u_i^2)) &= -e\rho_i \d_x \phi \label{eq:epb_momentum_ion} \\
     \d_t \rho_e + \d_x(\rho_e u_e) &= 0 \label{eq:epb_mass_e} \\
-    m_e(\d_t (\rho_e u_e) + \d_x (\rho_e u_e^2)) &= -e\rho_e \d_x \phi \label{eq:epb_momentum_e}
+    m_e(\d_t (\rho_e u_e) + \d_x (\rho_e u_e^2)) + \d_x(\rho_e k_B T_e) &= e\rho_e \d_x \phi \label{eq:epb_momentum_e}
 \end{align}
 where $\phi$ denotes the electric potential. It satisfies the Poisson equation:
 \begin{equation}
@@ -72,11 +77,11 @@ Integration with respect to $x$ leads to the Boltzmann relation:
 \begin{equation}
     \rho_e = \rho^* \exp\left(\frac{e\phi}{k_BT_e}\right)\label{eq:boltzmann_rel}
 \end{equation}
-where $\rho^*$ is fixed by some condition (e.g. vanishing total charge or vanishing local charge at one given point such as a boundary point, see Sect. \ref{sec:introduction}). The Boltzmann relation shows that the electron density automatically adjusts to the potential. The EPB model therefore consists of the ion mass and momentum conservation equations \eqref{eq:epb_mass_ion}, \eqref{eq:epb_momentum_ion}, the Poisson equation \eqref{eq:epb_poisson_ion_e} and the Boltzmann relation \eqref{eq:boltzmann_rel}. With a change of notation $\rho_i \to \rho$, $u_i \to u$, $m_i \to m$, $T_e \to T$, the EPB model \eqref{eq:epb_mass}-\eqref{eq:epb_poisson} can be derived which has been introduced in Sect. \ref{sec:introduction}.
+where $\rho^*$ is fixed by some condition (e.g. vanishing total charge or vanishing local charge at one given point such as a boundary point, see Sect.~\ref{sec:introduction}). The Boltzmann relation shows that the electron density automatically adjusts to the potential. The EPB model therefore consists of the ion mass and momentum conservation equations \eqref{eq:epb_mass_ion}, \eqref{eq:epb_momentum_ion}, the Poisson equation \eqref{eq:epb_poisson_ion_e} and the Boltzmann relation \eqref{eq:boltzmann_rel}. With a change of notation $\rho_i \to \rho$, $u_i \to u$, $m_i \to m$, $T_e \to T$, we obtain the one-dimensional EPB model \eqref{eq:epb_mass_1d}-\eqref{eq:epb_poisson_1d}.
 
 \subsection{Scaling of the EPB Model}
 \label{subsec:epb_scaling}
-In this section, consider the EPB model in the form \eqref{eq:epb_mass}-\eqref{eq:epb_poisson} and, with the notations of Sect. \ref{sec:introduction}, we introduce scaling of the physical quantities. Let $x_0, t_0, u_0, \phi_0$ and $\rho_0$ be space, time, velocity, potential and density scales. Scaled position, time, velocity, potential and density are defined by $\tilde{x} = x/x_0, \tilde{t} = t/t_0, \tilde{u} = u/u_0, \tilde{\phi} = \phi/\phi_0$ and $\tilde{\rho} = \rho/\rho_0$. Let $x_0$ to be the typical size of the system (for instance an inter-electrode distance or the size of the vacuum chamber). The velocity scale is chosen equal to the ion sound speed $u_0 = (k_B T/m)^{1/2}$. We note that the ion sound speed is constructed with the ion mass but with the electron temperature. The is clear from the ICE model (see Sect. \ref{sec:introduction}). We also choose $\rho_0 = \rho^*$. Finally, $\phi_0 = k_BT / e$ is the so-called thermal potential.
+In this section, consider the EPB model in the form \eqref{eq:epb_mass_1d}-\eqref{eq:epb_poisson_1d} and, with the notations of Sect.~\ref{sec:introduction}, we introduce scaling of the physical quantities. Let $x_0, t_0, u_0, \phi_0$ and $\rho_0$ be space, time, velocity, potential and density scales. Scaled position, time, velocity, potential and density are defined by $\tilde{x} = x/x_0, \tilde{t} = t/t_0, \tilde{u} = u/u_0, \tilde{\phi} = \phi/\phi_0$ and $\tilde{\rho} = \rho/\rho_0$. Let $x_0$ to be the typical size of the system (for instance an inter-electrode distance or the size of the vacuum chamber). The velocity scale is chosen equal to the ion sound speed $u_0 = (k_B T/m)^{1/2}$. We note that the ion sound speed is constructed with the ion mass but with the electron temperature. The is clear from the ICE model (see Sect.~\ref{sec:introduction}). We also choose $\rho_0 = \rho^*$. Finally, $\phi_0 = k_BT / e$ is the so-called thermal potential.
 
 Inserting the scaling and omitting the bars gives rise to the EPB model in scaled form:
 \begin{align}
@@ -87,32 +92,33 @@ Inserting the scaling and omitting the bars gives rise to the EPB model in scale
 where $\lambda$ is the scaled Debye length \eqref{eq:debye_len}. The system is supplemented with the following initial and boundary conditions:
 \begin{equation}
     \label{eq:initial_boundary_con}
-    \rho^\lambda \mid_{t=0} = \rho^\lambda_0,\quad u^\lambda \mid_{t=0} = u^\lambda_0,\quad u^\lambda \cdot \nu\mid_{\d\Omega} = 0,\quad \grad \phi^\lambda \cdot \nu\mid_{\d\Omega} = 0, 
+    \rho^\lambda \mid_{t=0} = \rho^\lambda_0,\quad u^\lambda \mid_{t=0} = u^\lambda_0,\quad u^\lambda\mid_{\d\Omega} = 0,\quad \d_x \phi^\lambda\mid_{\d\Omega} = 0,
 \end{equation}
-where $\nu$ denotes the the unit outward normal to the boundary.
+where $\d\Omega = \{a, b\}$ denotes the end points of the interval $\Omega = (a,b)$.
 \textcolor{red}{DT: Should I include the paragraph on linearized EPB?}
 
 \subsection{Weak Solution and Energy estimates}
 It is well-established that smooth solutions to nonlinear hyperbolic equations fail to exist globally in time which necessitates the
-concept of weak solutions. In the following, we d­fine a weak solution of the system \eqref{eq:epb_mass_scaled}-\eqref{eq:epb_poisson_scaled}.
+concept of weak solutions. In the following, we d­efine a weak solution of the system \eqref{eq:epb_mass_scaled}-\eqref{eq:epb_poisson_scaled}.
+Let $\Omega = (a,b) \subset \R$ be a bounded interval, $T > 0$, and denote by $Q_T := (0,T)\times\Omega$ the space-time domain.
 \begin{definition}[Weak Solution]
     We say that a triple $(\rho^\lambda, u^\lambda, \phi^\lambda)$ is a weak solution to the EPB system \eqref{eq:epb_mass_scaled}-\eqref{eq:epb_poisson_scaled} with initial-boundary conditions \eqref{eq:initial_boundary_con} if 
     \begin{enumerate}[label=(\roman*)]
-        \item $\rho^\lambda > 0$ a.e. in $Q_T, \rho^\lambda \in L^\infty(Q_T), u^\lambda \in L^\infty(Q_T)^d$ and $\phi \in L^\infty(0,T; H^1(\Omega))$ with the boundary condition $\grad\phi^\lambda \cdot \nu\mid_{\d\Omega} = 0$ satisfied in the sense of distributions.
+        \item $\rho^\lambda > 0$ a.e. in $Q_T$, $\rho^\lambda \in L^\infty(Q_T)$, $u^\lambda \in L^\infty(Q_T)$ and $\phi^\lambda \in L^\infty(0,T; H^1(\Omega))$ with the boundary condition $\d_x\phi^\lambda\mid_{\d\Omega} = 0$ satisfied in the sense of distributions.
         \item The integral identity 
         \[
-            \int_0^T \int_\Omega (\rho^\lambda \d_t\psi + \rho^\lambda u^\lambda \cdot \grad\psi) \textup{dxdt} = -\int_\Omega \rho^\lambda_0 \psi(0,\cdot) \textup{dx}
+            \int_0^T \int_\Omega (\rho^\lambda \d_t\psi + \rho^\lambda u^\lambda \d_x\psi) \dd x \dd t = -\int_\Omega \rho^\lambda_0 \psi(0,\cdot) \dd x
         \]
         holds for all $\psi \in C^\infty_c([0,T) \times \bar{\Omega})$.
         \item The integral identity
         \begin{align*}
-            &\int_{0}^{T} \int_{\Omega} \left( \rho^\lambda u^\lambda \cdot \d_t \psi + (\rho^\lambda u^\lambda \otimes u^\lambda) : \nabla \psi \right) \dd x \dd t = -\int_{0}^{T} \int_{\Omega} \rho^\lambda \nabla \phi^\lambda \cdot \psi \dd x \dd t \\
-            &\quad - \int_{\Omega} \rho_0^\lambda u_0^\lambda \cdot \psi(0, \cdot) \dd x,
+            &\int_{0}^{T} \int_{\Omega} \left( \rho^\lambda u^\lambda \d_t \psi + \rho^\lambda (u^\lambda)^2 \d_x \psi \right) \dd x \dd t = \int_{0}^{T} \int_{\Omega} \rho^\lambda \d_x \phi^\lambda \, \psi \dd x \dd t \\
+            &\quad - \int_{\Omega} \rho_0^\lambda u_0^\lambda \psi(0, \cdot) \dd x,
         \end{align*}
-        holds for all $\psi \in C_c^\infty([0,T) \times \bar{\Omega})^d$.
+        holds for all $\psi \in C_c^\infty([0,T) \times \bar{\Omega})$.
         \item The integral identity
     \begin{align*}
-        \lambda^2 \int_{0}^{T} \int_{\Omega} \nabla \phi^\lambda \cdot \nabla \psi \dd x \dd t = \int_{0}^{T} \int_{\Omega} (\rho^\lambda - e^{\phi^\lambda}) \psi \dd x\dd t
+        \lambda^2 \int_{0}^{T} \int_{\Omega} \d_x \phi^\lambda \, \d_x \psi \dd x \dd t = \int_{0}^{T} \int_{\Omega} (\rho^\lambda - e^{\phi^\lambda}) \psi \dd x\dd t
     \end{align*}
     holds for all $\psi \in C_c^\infty([0,T) \times \bar{\Omega})$.
     \end{enumerate}
@@ -127,21 +133,21 @@ In order to carry out the analysis of a numerical scheme for the EPB system \eqr
         \item a potential energy identity
         \begin{equation}
             \label{eq:potential_energy}
-            \d_t \left(\frac{\lambda^2}{2}|\grad\phi^\lambda|^2 + (\phi^\lambda - 1) e^{\phi^\lambda}\right) - \lambda^2 \mathrm{div}(\phi^\lambda\d_t(\grad \phi^\lambda)) = -\mathrm{div} (\rho^\lambda u^\lambda) \phi^\lambda,
+            \d_t \left(\frac{\lambda^2}{2}(\d_x\phi^\lambda)^2 + (\phi^\lambda - 1) e^{\phi^\lambda}\right) - \lambda^2 \d_x(\phi^\lambda\d_t\d_x \phi^\lambda) = -\d_x (\rho^\lambda u^\lambda) \phi^\lambda,
         \end{equation}
         \item a kinetic energy identity
         \begin{equation}
             \label{eq:kinetic_energy}
-            \d_t\left(\frac12 \rho^\lambda |u^\lambda|^2\right) + \mathrm{div} \left(\frac12 
-            \rho^\lambda|u^\lambda|^2u^\lambda\right) = -\rho^\lambda u^\lambda \cdot \grad\phi^\lambda.
+            \d_t\left(\frac12 \rho^\lambda (u^\lambda)^2\right) + \d_x \left(\frac12 
+            \rho^\lambda(u^\lambda)^3\right) = -\rho^\lambda u^\lambda \d_x\phi^\lambda.
         \end{equation}
         Adding \eqref{eq:potential_energy} and \eqref{eq:kinetic_energy} we get
         \item the total energy identity
         \begin{equation}
             \label{eq:total_energy}
             \begin{split}
-                &\d_t \left(\frac{\lambda^2}{2}|\grad\phi^\lambda|^2 + (\phi^\lambda - 1)e^{\phi^\lambda} + \frac12 \rho^\lambda|u^\lambda|^2 \right) \\
-                &\quad + \mathrm{div} \left(\left(\rho^\lambda \phi^\lambda + \frac12 \rho^\lambda|u^\lambda|^2\right)u^\lambda - \lambda^2 \phi^\lambda\d_t(\grad\phi^\lambda)\right) = 0.
+                &\d_t \left(\frac{\lambda^2}{2}(\d_x\phi^\lambda)^2 + (\phi^\lambda - 1)e^{\phi^\lambda} + \frac12 \rho^\lambda(u^\lambda)^2 \right) \\
+                &\quad + \d_x \left(\left(\rho^\lambda \phi^\lambda + \frac12 \rho^\lambda(u^\lambda)^2\right)u^\lambda - \lambda^2 \phi^\lambda\d_t\d_x\phi^\lambda\right) = 0.
             \end{split}
         \end{equation}
     \end{itemize}
@@ -150,34 +156,35 @@ In order to carry out the analysis of a numerical scheme for the EPB system \eqr
 \begin{proof}
 To prove \eqref{eq:potential_energy}, we multiply \eqref{eq:epb_mass_scaled} by $\phi^\lambda$ and write
 \begin{align*}
-0 &= (\d_t \rho^\lambda)\phi^\lambda + \mathrm{div}(\rho^\lambda u^\lambda)\phi^\lambda \\
-&= \d_t\left(\rho^\lambda - e^{\phi^\lambda}\right)\phi^\lambda + \d_t\left(e^{\phi^\lambda}\right)\phi^\lambda + \mathrm{div}(\rho^\lambda u^\lambda)\phi^\lambda \\
-&= -\lambda^2 \left(\d_t(\Delta\phi^\lambda)\right)\phi^\lambda + \d_t\left(e^{\phi^\lambda}\phi^\lambda\right) - e^{\phi^\lambda}\d_t\phi^\lambda + \mathrm{div}(\rho^\lambda u^\lambda)\phi^\lambda \\
-&= \d_t\left(\frac{\lambda^2}{2}|\grad\phi^\lambda|^2\right) + \d_t\left((\phi^\lambda - 1)e^{\phi^\lambda}\right) - \lambda^2\mathrm{div}\left(\phi^\lambda\d_t(\grad\phi^\lambda)\right) \\
-&\quad + \mathrm{div}(\rho^\lambda u^\lambda)\phi^\lambda.
+0 &= (\d_t \rho^\lambda)\phi^\lambda + \d_x(\rho^\lambda u^\lambda)\phi^\lambda \\
+&= \d_t\left(\rho^\lambda - e^{\phi^\lambda}\right)\phi^\lambda + \d_t\left(e^{\phi^\lambda}\right)\phi^\lambda + \d_x(\rho^\lambda u^\lambda)\phi^\lambda \\
+&= -\lambda^2 \left(\d_t\d_x^2\phi^\lambda\right)\phi^\lambda + \d_t\left(e^{\phi^\lambda}\phi^\lambda\right) - e^{\phi^\lambda}\d_t\phi^\lambda + \d_x(\rho^\lambda u^\lambda)\phi^\lambda \\
+&= \d_t\left(\frac{\lambda^2}{2}(\d_x\phi^\lambda)^2\right) + \d_t\left((\phi^\lambda - 1)e^{\phi^\lambda}\right) - \lambda^2\d_x\left(\phi^\lambda\d_t\d_x\phi^\lambda\right) \\
+&\quad + \d_x(\rho^\lambda u^\lambda)\phi^\lambda.
 \end{align*}
 In the third equality we have used \eqref{eq:epb_poisson_scaled}, and in the last equality we have used
 \begin{align*}
--\lambda^2\left(\d_t(\Delta\phi^\lambda)\right)\phi^\lambda &= -\lambda^2\mathrm{div}\left(\phi^\lambda\d_t(\grad\phi^\lambda)\right) + \lambda^2\grad\phi^\lambda\cdot\d_t(\grad\phi^\lambda), \\
+-\lambda^2\left(\d_t\d_x^2\phi^\lambda\right)\phi^\lambda &= -\lambda^2\d_x\left(\phi^\lambda\d_t\d_x\phi^\lambda\right) + \lambda^2\d_x\phi^\lambda\,\d_t\d_x\phi^\lambda \\
+&= -\lambda^2\d_x\left(\phi^\lambda\d_t\d_x\phi^\lambda\right) + \d_t\left(\frac{\lambda^2}{2}(\d_x\phi^\lambda)^2\right), \\
 e^{\phi^\lambda}\d_t\phi^\lambda &= \d_t\left(e^{\phi^\lambda}\right).
 \end{align*}
 Rearranging the terms gives \eqref{eq:potential_energy}.
 
-To prove \eqref{eq:kinetic_energy}, we take the scalar product of \eqref{eq:epb_momentum_scaled} with $u^\lambda$ and write
+To prove \eqref{eq:kinetic_energy}, we multiply \eqref{eq:epb_momentum_scaled} by $u^\lambda$ and write
 \begin{align*}
-0 &= u^\lambda\cdot\left(\d_t(\rho^\lambda u^\lambda) + \mathrm{div}(\rho^\lambda u^\lambda\otimes u^\lambda)\right) + \rho^\lambda u^\lambda\cdot\grad\phi^\lambda \\
-&= |u^\lambda|^2\left(\d_t\rho^\lambda + \mathrm{div}(\rho^\lambda u^\lambda)\right) + \rho^\lambda u^\lambda\cdot\left(\d_t u^\lambda + (u^\lambda\cdot\grad)u^\lambda\right) + \rho^\lambda u^\lambda\cdot\grad\phi^\lambda \\
-&= \frac12|u^\lambda|^2\left(\d_t\rho^\lambda + \mathrm{div}(\rho^\lambda u^\lambda)\right) + \rho^\lambda u^\lambda\cdot\left(\d_t u^\lambda + (u^\lambda\cdot\grad)u^\lambda\right) + \rho^\lambda u^\lambda\cdot\grad\phi^\lambda \\
-&= \d_t\left(\frac12\rho^\lambda|u^\lambda|^2\right) + \mathrm{div}\left(\frac12\rho^\lambda|u^\lambda|^2u^\lambda\right) + \rho^\lambda u^\lambda\cdot\grad\phi^\lambda.
+0 &= u^\lambda\left(\d_t(\rho^\lambda u^\lambda) + \d_x(\rho^\lambda (u^\lambda)^2)\right) + \rho^\lambda u^\lambda\d_x\phi^\lambda \\
+&= (u^\lambda)^2\left(\d_t\rho^\lambda + \d_x(\rho^\lambda u^\lambda)\right) + \rho^\lambda u^\lambda\left(\d_t u^\lambda + u^\lambda\d_x u^\lambda\right) + \rho^\lambda u^\lambda\d_x\phi^\lambda \\
+&= \frac12(u^\lambda)^2\left(\d_t\rho^\lambda + \d_x(\rho^\lambda u^\lambda)\right) + \rho^\lambda u^\lambda\left(\d_t u^\lambda + u^\lambda\d_x u^\lambda\right) + \rho^\lambda u^\lambda\d_x\phi^\lambda \\
+&= \d_t\left(\frac12\rho^\lambda(u^\lambda)^2\right) + \d_x\left(\frac12\rho^\lambda(u^\lambda)^3\right) + \rho^\lambda u^\lambda\d_x\phi^\lambda.
 \end{align*}
 In the third equality we have used \eqref{eq:epb_mass_scaled}, and in the last equality we have used
 \begin{align*}
-\d_t\left(\frac12\rho^\lambda|u^\lambda|^2\right) &= \frac12|u^\lambda|^2\d_t\rho^\lambda + \rho^\lambda u^\lambda\cdot\d_t u^\lambda, \\
-\mathrm{div}\left(\frac12\rho^\lambda|u^\lambda|^2u^\lambda\right) &= \frac12|u^\lambda|^2\mathrm{div}(\rho^\lambda u^\lambda) + \rho^\lambda u^\lambda\cdot\left((u^\lambda\cdot\grad)u^\lambda\right).
+\d_t\left(\frac12\rho^\lambda(u^\lambda)^2\right) &= \frac12(u^\lambda)^2\d_t\rho^\lambda + \rho^\lambda u^\lambda\d_t u^\lambda, \\
+\d_x\left(\frac12\rho^\lambda(u^\lambda)^3\right) &= \frac12(u^\lambda)^2\d_x(\rho^\lambda u^\lambda) + \rho^\lambda (u^\lambda)^2\d_x u^\lambda.
 \end{align*}
 Rearranging the terms gives \eqref{eq:kinetic_energy}.
 
-Finally, adding \eqref{eq:potential_energy} and \eqref{eq:kinetic_energy} and using $\mathrm{div}(\rho^\lambda u^\lambda)\phi^\lambda + \rho^\lambda u^\lambda\cdot\grad\phi^\lambda = \mathrm{div}(\rho^\lambda\phi^\lambda u^\lambda)$ gives \eqref{eq:total_energy}.
+Finally, adding \eqref{eq:potential_energy} and \eqref{eq:kinetic_energy} and using $\d_x(\rho^\lambda u^\lambda)\phi^\lambda + \rho^\lambda u^\lambda\d_x\phi^\lambda = \d_x(\rho^\lambda\phi^\lambda u^\lambda)$ gives \eqref{eq:total_energy}.
 \end{proof}
 
 \begin{remark}
@@ -185,8 +192,8 @@ Finally, adding \eqref{eq:potential_energy} and \eqref{eq:kinetic_energy} and us
     \begin{equation}
         \label{eq:energy_estimate}
         \begin{split}
-            &\int_\Omega \left[\frac{\lambda^2}{2}|\grad\phi^\lambda|^2 + (\phi^\lambda - 1)e^{\phi^\lambda} + \frac12\rho^\lambda|u^\lambda|^2\right](t,\cdot) \dd x \\
-            &\quad \leq \int_\Omega \left[\frac{\lambda^2}{2}|\grad\phi^\lambda_0|^2 + (\phi^\lambda_0 - 1)e^{\phi^\lambda_0} + \frac12\rho^\lambda_0|u^\lambda_0|^2\right] \dd x, \qquad t \in (0,T) \text{ a.e.},
+            &\int_\Omega \left[\frac{\lambda^2}{2}(\d_x\phi^\lambda)^2 + (\phi^\lambda - 1)e^{\phi^\lambda} + \frac12\rho^\lambda(u^\lambda)^2\right](t,\cdot) \dd x \\
+            &\quad \leq \int_\Omega \left[\frac{\lambda^2}{2}(\d_x\phi^\lambda_0)^2 + (\phi^\lambda_0 - 1)e^{\phi^\lambda_0} + \frac12\rho^\lambda_0(u^\lambda_0)^2\right] \dd x, \qquad t \in (0,T) \text{ a.e.},
         \end{split}
     \end{equation}
 \end{remark}

@@ -89,7 +89,7 @@ The discrete differential operators introduced above satisfy the following prope
 \end{proof}
 
 \begin{remark}
-In all schemes considered in this work, the scalar field $\phi$ appears exclusively through its edge-based discrete gradients $\grad_{\cE} \phi$. Any $\phi$-dependent flux, when evaluated via cell-wise differencing, produces the compact three-point Laplacian $\Delta_{\cM}$. In particular, the present formulation does not involve the central five-point stencil operator, whose non-trivial null space typically causes the classical checkerboard mode in collocated discretisations of coupled hyperbolic-elliptic problems.
+In all schemes considered in the thesis, the scalar field $\phi$ appears exclusively through its edge-based discrete gradients $\grad_{\cE} \phi$. Any $\phi$-dependent flux, when evaluated via cell-wise differencing, produces the compact three-point Laplacian $\Delta_{\cM}$. In particular, the present formulation does not involve the central five-point stencil operator, whose non-trivial null space typically causes the classical checkerboard mode in collocated discretisations of coupled hyperbolic-elliptic problems.
 \end{remark}
 
 \subsection{Interface Quantities}
@@ -156,7 +156,7 @@ The first step towards a numerical scheme is the discretization of the computati
 
 
 
-As the name finite volume indicates, the solution of \eqref{eq:fvm_form} on the cell $C_i$ is approximated by the average of the solution at time $t^n$ over $C_i$ as follows
+As the name finite volume indicates, the solution of \eqref{eq:conservation_law} on the cell $C_i$ is approximated by the average of the solution at time $t^n$ over $C_i$ as follows
 \begin{equation}
     \label{eq:cell_avg}
     U^n_i \approx \frac{1}{\Dlx} \int_{C_i} U(x,t^n) \dx.
@@ -194,7 +194,7 @@ This results in a piecewise constant approximation at time $t^n$ as illustrated 
     \caption{Finite volume discretization.}
     \label{fig:fv_discretization}
 \end{figure}
-To obtain the update $U_i^{n+1}$ at the next time level $t^{n+1}$ from known cell averages $U_i^n$ at the previous time step, let us look at the average of the IVP \eqref{eq:fvm_form}. Assuming $U$ sufficiently smooth on $(t^n, t^{n+1}],$ we integrate \eqref{eq:fvm_form} on $C_i \times (t^n, t^{n+1}]$ which yields
+To obtain the update $U_i^{n+1}$ at the next time level $t^{n+1}$ from known cell averages $U_i^n$ at the previous time step, let us look at the average of the IVP \eqref{eq:conservation_law}. Assuming $U$ sufficiently smooth on $(t^n, t^{n+1}],$ we integrate \eqref{eq:conservation_law} on $C_i \times (t^n, t^{n+1}]$ which yields
 \begin{equation}
     \label{eq:fv_integral_form}
     \begin{split}
@@ -739,11 +739,11 @@ The time steps $\Dlt_1$ and $\Dlt_2$ are chosen in accordance with the CFL condi
     \label{eq:modified_heun_dt}
     \Dlt = \frac{2\Dlt_1 \Dlt_2}{\Dlt_1 + \Dlt_2}.
 \end{equation}
-Since the final update of \eqref{eq:modified_heun} is a convex combination of the states $U^n_i \in \Omega_{\textup{phy}}$ and $U^{(2)}_i$, which is obtained by subsequent first order updates that lie in $\Omega_{\textup{phy}}$, this scheme also preserves invariant domains.
+Since $(\Dlt_1 + \Dlt_2)^2 \geq 4\Dlt_1\Dlt_2$, the weight $\theta = \frac{2\Dlt_1 \Dlt_2}{(\Dlt_1 + \Dlt_2)^2}$ satisfies $\theta \in (0,\tfrac12]$, so the final update of \eqref{eq:modified_heun} is a convex combination of $U^n_i$ and $U^{(2)}_i$. If each forward Euler step preserves $\Omega_{\textup{phy}}$ under its CFL condition, then $U^{(1)}_i, U^{(2)}_i \in \Omega_{\textup{phy}}$, and since $\Omega_{\textup{phy}}$ is convex, $U^{n+1}_i \in \Omega_{\textup{phy}}$. Hence the modified Heun method \eqref{eq:modified_heun} also preserves the invariant domain.
 
 As we have seen when deriving Godunov's scheme, the CFL condition for an explicit scheme depends on the largest absolute value of the wave speeds arising in the Riemann fan. Explicit schemes become very costly when the time step is strongly restricted due to stability requirements. For the EPB model \eqref{eq:epb_mass_scaled}--\eqref{eq:epb_poisson_scaled}, this problem of stiffness arises in the quasineutral regime $\lambda \to 0$, where $\lambda$ is the scaled Debye length \eqref{eq:debye_len}. As mentioned in Chapter~\ref{sec:introduction}, standard explicit schemes have to resolve the Debye length, i.e.\ $\Dlt, \Dlx = \bigO(\lambda)$, to avoid numerical instabilities. Since $\lambda$ is usually small and may vary by orders of magnitude within the computational domain, the resulting time step becomes prohibitively small.
 
-An option to circumvent such a restrictive CFL condition is the use of implicit schemes. They have the advantage that the time step can be chosen unconditionally large. Keeping in mind the non-linear character of the EPB model, using an implicit scheme means solving a non-linear implicit system in each time step. This requires iterative methods like the Newton algorithm, which is very costly since in each step the Jacobian of the residual and large matrix-vector products have to be calculated. In addition, to ensure a good quality of the numerical solution, the time step cannot be chosen arbitrarily large but has to be oriented at the focus of the numerical simulation. In the quasineutral regime of the EPB model, we are not interested in the fast electrostatic dynamics at the scale of the Debye length, but rather in the slower dynamics of the ICE limit. Indeed, for $\lambda = 0$ the Poisson equation \eqref{eq:epb_poisson_scaled} reduces to $\rho = e^{\phi}$, so that $\rho\, \d_x \phi = \d_x e^{\phi} = \d_x \rho$. The momentum equation \eqref{eq:epb_momentum_scaled} then contains the isothermal pressure $\rho$ with sound speed $1$, and the wave speeds of the limit system are $u \pm 1$. Therefore, a CFL restriction
+An option to circumvent such a restrictive CFL condition is the use of implicit schemes. They have the advantage that the time step can be chosen unconditionally large. Keeping in mind the non-linear character of the EPB model, using an implicit scheme means solving a non-linear implicit system in each time step. This requires iterative methods like the Newton algorithm, which is very costly since in each step the Jacobian of the residual and large matrix-vector products have to be calculated. In addition, to ensure a good quality of the numerical solution, the time step cannot be chosen arbitrarily large but has to be oriented at the focus of the numerical simulation. In the quasineutral regime of the EPB model, we are not interested in the fast electrostatic dynamics at the scale of the Debye length, but rather in the slower dynamics of the ICE limit. Indeed, for $\lambda = 0$ the Poisson equation \eqref{eq:epb_poisson_scaled} reduces to $\rho = e^{\phi}$, so that $\rho\, \d_x \phi = \d_x e^{\phi} = \d_x \rho$. The momentum equation \eqref{eq:epb_momentum_scaled} then contains the isothermal pressure $p(\rho) = \rho$ with sound speed $c = \sqrt{p'(\rho)} = 1$, and the wave speeds of the limit system are $u \pm 1$. Therefore, a CFL restriction
 \begin{equation}
     \label{eq:cfl_ice}
     \frac{\Dlt}{\Dlx} \leq \frac{\tilde{c}}{\max_i \left(|u^n_i| + 1\right)},
@@ -758,7 +758,87 @@ A first order scheme consisting of a forward and a backward Euler step is given 
     \label{eq:imex_euler}
     U^{n+1}_i = U^n_i - \Dlt\, \cL^{\textup{ex}}_i\left(U^n\right) - \Dlt\, \cL^{\textup{im}}_i\left(U^{n+1}\right).
 \end{equation}
-The CFL condition associated with the IMEX scheme \eqref{eq:imex_euler} is based on the fastest wave speeds associated with $\cL^{\textup{ex}}_i$. To obtain a CFL condition independent of $\lambda$ for the EPB model, the terms associated with the stiff electrostatic coupling at the scale of the Debye length have to be treated implicitly. The main challenge consists in identifying those terms while avoiding the solution of a non-linear implicit system at the same time.
+The CFL condition associated with the IMEX scheme \eqref{eq:imex_euler} is based on the fastest wave speeds associated with $\cL^{\textup{ex}}_i$. To obtain a CFL condition independent of $\lambda$ for the EPB model, the terms associated with the stiff electrostatic coupling at the scale of the Debye length have to be treated implicitly. The main challenge consists in identifying those terms while avoiding the solution of a non-linear implicit system for the full state at the same time.
+
+\subsection{The ARS(2,2,2) IMEX Runge--Kutta scheme}
+\label{subsec:imex_rk}
+The IMEX Euler scheme \eqref{eq:imex_euler} is only first order accurate in time. Higher order is obtained with implicit-explicit Runge--Kutta (IMEX-RK) schemes, which were introduced by Ascher, Ruuth and Spiteri \cite{ARS1997Implicit} and analysed for stiff systems by Pareschi and Russo \cite{PR2000Implicit}. An $s$-stage IMEX-RK scheme for \eqref{eq:imex_split} combines an explicit Runge--Kutta method for $\cL^{\textup{ex}}_i$ with a diagonally implicit Runge--Kutta (DIRK) method for $\cL^{\textup{im}}_i$. For $k = 1, \dots, s$, the stages are
+\begin{equation}
+    \label{eq:imex_rk_stages}
+    U^{(k)}_i = U^n_i - \Dlt \sum_{j=1}^{k-1} \tilde{a}_{kj}\, \cL^{\textup{ex}}_i\left(U^{(j)}\right) - \Dlt \sum_{j=1}^{k} a_{kj}\, \cL^{\textup{im}}_i\left(U^{(j)}\right),
+\end{equation}
+and the update is
+\begin{equation}
+    \label{eq:imex_rk_update}
+    U^{n+1}_i = U^n_i - \Dlt \sum_{k=1}^{s} \tilde{b}_k\, \cL^{\textup{ex}}_i\left(U^{(k)}\right) - \Dlt \sum_{k=1}^{s} b_k\, \cL^{\textup{im}}_i\left(U^{(k)}\right).
+\end{equation}
+The coefficients are collected in a double Butcher tableau
+\begin{equation*}
+    \begin{array}{c|c}
+        \tilde{c} & \tilde{A} \\ \hline
+                  & \tilde{b}^T
+    \end{array}
+    \qquad\qquad
+    \begin{array}{c|c}
+        c & A \\ \hline
+          & b^T
+    \end{array}
+\end{equation*}
+with $\tilde{A} = (\tilde{a}_{kj})$, $\tilde{a}_{kj} = 0$ for $j \geq k$, and $A = (a_{kj})$, $a_{kj} = 0$ for $j > k$, and with $\tilde{c}_k = \sum_j \tilde{a}_{kj}$, $c_k = \sum_j a_{kj}$. Since $A$ is lower triangular, stage $k$ requires the solution of a single implicit system, for $U^{(k)}$ only, in which $\cL^{\textup{ex}}_i$ enters through the stages that are already known.
+
+The scheme \eqref{eq:imex_rk_stages}--\eqref{eq:imex_rk_update} is first order accurate if $\sum_k \tilde{b}_k = \sum_k b_k = 1$, and second order accurate if in addition \cite{PR2000Implicit}
+\begin{equation}
+    \label{eq:imex_rk_order2}
+    \sum_{k} \tilde{b}_k \tilde{c}_k = \sum_{k} b_k c_k = \frac12, \qquad \sum_{k} \tilde{b}_k c_k = \sum_{k} b_k \tilde{c}_k = \frac12.
+\end{equation}
+The first pair of conditions in \eqref{eq:imex_rk_order2} are the classical second order conditions for each tableau taken separately. The second pair arises from the coupling of the two methods, and holds automatically if $\tilde{c} = c$.
+
+In this thesis, second order accuracy in time is obtained with the ARS(2,2,2) scheme of \cite{ARS1997Implicit}. The three numbers denote the number of stages of the implicit method, the number of stages of the explicit method and the order of the combined scheme. Padding the implicit tableau with a zero first row and column, the explicit (left) and implicit (right) tableaux are
+\begin{equation}
+    \label{eq:ars222_tableau}
+    \begin{array}{c|ccc}
+        0      & 0      & 0        & 0 \\
+        \gamma & \gamma & 0        & 0 \\
+        1      & \delta & 1-\delta & 0 \\ \hline
+               & \delta & 1-\delta & 0
+    \end{array}
+    \qquad
+    \begin{array}{c|ccc}
+        0      & 0 & 0        & 0 \\
+        \gamma & 0 & \gamma   & 0 \\
+        1      & 0 & 1-\gamma & \gamma \\ \hline
+               & 0 & 1-\gamma & \gamma
+    \end{array}
+    \qquad
+    \gamma = 1 - \frac{1}{\sqrt{2}}, \quad \delta = 1 - \frac{1}{2\gamma}.
+\end{equation}
+Numerically, $\gamma \approx 0.2929$ and $\delta = -1/\sqrt{2} \approx -0.7071$. Written out for \eqref{eq:imex_split}, one time step of ARS(2,2,2) reads
+\begin{equation}
+    \label{eq:ars222}
+    \begin{split}
+        U^{(1)}_i &= U^n_i, \\
+        U^{(2)}_i &= U^n_i - \gamma \Dlt\, \cL^{\textup{ex}}_i\left(U^{(1)}\right) - \gamma \Dlt\, \cL^{\textup{im}}_i\left(U^{(2)}\right), \\
+        U^{(3)}_i &= U^n_i - \Dlt \left(\delta\, \cL^{\textup{ex}}_i\left(U^{(1)}\right) + (1-\delta)\, \cL^{\textup{ex}}_i\left(U^{(2)}\right)\right) \\
+                  &\quad - \Dlt \left((1-\gamma)\, \cL^{\textup{im}}_i\left(U^{(2)}\right) + \gamma\, \cL^{\textup{im}}_i\left(U^{(3)}\right)\right), \\
+        U^{n+1}_i &= U^{(3)}_i.
+    \end{split}
+\end{equation}
+The scheme has the following properties.
+\begin{enumerate}[label=(\roman*)]
+    \item \emph{Second order accuracy.} Both tableaux share the abscissae $\tilde{c} = c = (0, \gamma, 1)^T$, so that \eqref{eq:imex_rk_order2} reduces to $(1-\delta)\gamma = \tfrac12$ and $(1-\gamma)\gamma + \gamma = \tfrac12$. The first identity is the definition of $\delta$, and the second one holds since $(1-\gamma)^2 = \tfrac12$.
+    \item \emph{L-stable implicit part.} The implicit method is a two-stage, second order DIRK method with the same diagonal entry $\gamma$ in both stages. It is A-stable and stiffly accurate, i.e.\ its weights coincide with the last row of $A$, and therefore L-stable \cite{ARS1997Implicit}. The first stage is trivial, so that one time step requires two implicit solves of the same type.
+    \item \emph{The last stage is the update.} In both tableaux the weights coincide with the last row, $\tilde{b}_j = \tilde{a}_{3j}$ and $b_j = a_{3j}$. Hence $U^{n+1}_i = U^{(3)}_i$ and no final quadrature \eqref{eq:imex_rk_update} has to be evaluated. In \cite{ARS1997Implicit}, this class of schemes is recommended for very stiff problems.
+    \item \emph{Stiff limit.} For systems with a stiff relaxation term of size $1/\eps$, it is shown in \cite{PR2000Implicit} that an IMEX-RK scheme with an L-stable implicit part is consistent with the limit equation as $\eps \to 0$: the scheme reduces to the explicit Runge--Kutta method given by the explicit tableau, applied to the limit equation. For ARS(2,2,2) this limiting method is second order accurate.
+\end{enumerate}
+Property (iv) is the mechanism behind the asymptotic preserving property that we require from a scheme for the EPB model in the quasineutral limit $\lambda \to 0$, and it motivates the choice of an L-stable and stiffly accurate implicit part. The result of \cite{PR2000Implicit} is however proven for relaxation systems, so that the asymptotic preserving property of a scheme for the EPB model has to be verified for the scheme itself.
+
+\begin{remark}
+    The accuracy analysis of \cite{PR2000Implicit} shows that ARS(2,2,2) is second order accurate for $\eps = \bigO(1)$ and in the limit $\eps = 0$, but that the error of one time step behaves like $\bigO(\Dlt^3, \eps \Dlt)$ for small $\eps$. In the numerical experiments of \cite{PR2000Implicit}, the accuracy deteriorates in the intermediate regime $\Dlt = \bigO(\eps)$, and it reduces to first order in the stiff limit if the initial data are not at equilibrium. A uniform second order accuracy with respect to the stiffness parameter can therefore not be expected in general.
+\end{remark}
+
+\begin{remark}
+    In the second order scheme for the EPB model \eqref{eq:epb_mass_scaled}--\eqref{eq:epb_poisson_scaled} considered in this thesis, the convective momentum flux is treated explicitly, while the electrostatic force and the mass flux, which couple the density to the potential through the Poisson equation \eqref{eq:epb_poisson_scaled}, are treated implicitly. In each of the stages $k = 2, 3$ of \eqref{eq:ars222}, the density and the momentum can be eliminated from the implicit system, which reduces to a scalar non-linear elliptic equation for the stage potential $\phi^{(k)}$. This equation is solved by Newton's method, started from $\phi^n$ in the second stage and from $\phi^{(2)}$ in the third stage. One time step therefore requires two elliptic solves. Since $U^{n+1}_i = U^{(3)}_i$, the Poisson equation solved in the last stage holds for the updated density $\rho^{n+1}$.
+\end{remark}
 
 % \section{Source terms}
 % \label{sec:source_terms}
