@@ -22,10 +22,10 @@ Let the periodic interval $\T$ be discretized into $N$ uniform cells $K_i = [x_\
 \subsection{Discrete Differential Operators}
 \label{subsec:discrete_diff_op}
 \begin{definition}
-    The discrete gradient $\grad_{\cE} \colon L_{\cM} \to H_{\cE}$, divergence $\divm \colon H_{\cE} \to L_{\cM}$ and Laplacian $\Delta_{\cM} \colon L_{\cM} \to L_{\cM}$ are
+    The discrete gradient $\partial_{\cE} \colon L_{\cM} \to H_{\cE}$, divergence $\divm \colon H_{\cE} \to L_{\cM}$ and Laplacian $\Delta_{\cM} \colon L_{\cM} \to L_{\cM}$ are
     \begin{equation}
         \label{eq:discrete_op}
-        (\grad_{\cE} q)_{\iph} := \frac{q_\ip - q_i}{\Dlx}, \quad (\divm v)_i := \frac{v_{\iph} - v_{\imh}}{\Dlx}, \quad \Delta_{\cM} :=  \divm \circ\, \grad_{\cE}.
+        (\partial_{\cE} q)_{\iph} := \frac{q_\ip - q_i}{\Dlx}, \quad (\divm v)_i := \frac{v_{\iph} - v_{\imh}}{\Dlx}, \quad \Delta_{\cM} :=  \divm \circ\, \partial_{\cE}.
     \end{equation}
 \end{definition}
 
@@ -35,10 +35,10 @@ The discrete differential operators introduced above satisfy the following prope
     \label{prop:properties_discrete_op}
     For all periodic $p, q \in L_{\cM}$ and $v \in H_{\cE}$:
     \begin{enumerate}[label=(\roman*), topsep=0pt]
-        \item (Duality) $(q, \divm v)_{\cM} + (\grad_{\cE} q, v)_{\cE} = 0.$
-        \item (Self-adjointness) $(p, \Delta_{\cM} q)_{\cM} = (\Delta_{\cM} p, q)_{\cM} = -(\grad_{\cE} p, \grad_{\cE} q)_{\cE}.$
-        \item (Negative semi-definiteness) $(q, \Delta_{\cM} q)_{\cM} = -\norm{\grad_{\cE} q}^2_{\cE} \leq 0,$ with equality if and only if $q$ is constant.
-        \item (Consistency) For $q \in C^4$, $(\grad_{\cE} q)_{\iph} = \d_x q(x_{\iph}) + \bigO(\Dlx^2)$ and $(\Delta_{\cM} q)_i = \d_{xx}q(x_i) + \bigO(\Dlx^2)$.
+        \item (Duality) $(q, \divm v)_{\cM} + (\partial_{\cE} q, v)_{\cE} = 0.$
+        \item (Self-adjointness) $(p, \Delta_{\cM} q)_{\cM} = (\Delta_{\cM} p, q)_{\cM} = -(\partial_{\cE} p, \partial_{\cE} q)_{\cE}.$
+        \item (Negative semi-definiteness) $(q, \Delta_{\cM} q)_{\cM} = -\norm{\partial_{\cE} q}^2_{\cE} \leq 0,$ with equality if and only if $q$ is constant.
+        \item (Consistency) For $q \in C^4$, $(\partial_{\cE} q)_{\iph} = \d_x q(x_{\iph}) + \bigO(\Dlx^2)$ and $(\Delta_{\cM} q)_i = \d_{xx}q(x_i) + \bigO(\Dlx^2)$.
     \end{enumerate}
 \end{proposition}
 
@@ -51,17 +51,17 @@ The discrete differential operators introduced above satisfy the following prope
     \end{equation*}
     where the second sum was shifted by $i \mapsto i+1$. Combining the two sums,
     \begin{equation*}
-        (q, \divm v)_{\cM} = -\sum_i \bigl(q_{\ip} - q_i\bigr) v_{\iph} = -\sum_i \Dlx\, (\grad_{\cE} q)_{\iph}\, v_{\iph} = -(\grad_{\cE} q, v)_{\cE}.
+        (q, \divm v)_{\cM} = -\sum_i \bigl(q_{\ip} - q_i\bigr) v_{\iph} = -\sum_i \Dlx\, (\partial_{\cE} q)_{\iph}\, v_{\iph} = -(\partial_{\cE} q, v)_{\cE}.
     \end{equation*}
     This is the discrete counterpart of integration by parts, with the boundary terms removed by periodicity.
 
-    \textit{(ii)} Applying (i) to $p$ and $v = \grad_{\cE} q \in H_{\cE}$ gives
+    \textit{(ii)} Applying (i) to $p$ and $v = \partial_{\cE} q \in H_{\cE}$ gives
     \begin{equation*}
-        (p, \Delta_{\cM} q)_{\cM} = (p, \divm \grad_{\cE} q)_{\cM} = -(\grad_{\cE} p, \grad_{\cE} q)_{\cE}.
+        (p, \Delta_{\cM} q)_{\cM} = (p, \divm \partial_{\cE} q)_{\cM} = -(\partial_{\cE} p, \partial_{\cE} q)_{\cE}.
     \end{equation*}
-    The right-hand side is symmetric in $p$ and $q$, so exchanging their roles gives $(q, \Delta_{\cM} p)_{\cM} = -(\grad_{\cE} p, \grad_{\cE} q)_{\cE}$ as well. Since $(\cdot,\cdot)_{\cM}$ is symmetric, $(\Delta_{\cM} p, q)_{\cM} = (q, \Delta_{\cM} p)_{\cM}$, which proves (ii).
+    The right-hand side is symmetric in $p$ and $q$, so exchanging their roles gives $(q, \Delta_{\cM} p)_{\cM} = -(\partial_{\cE} p, \partial_{\cE} q)_{\cE}$ as well. Since $(\cdot,\cdot)_{\cM}$ is symmetric, $(\Delta_{\cM} p, q)_{\cM} = (q, \Delta_{\cM} p)_{\cM}$, which proves (ii).
 
-    \textit{(iii)} Taking $p = q$ in (ii) gives $(q, \Delta_{\cM} q)_{\cM} = -\norm{\grad_{\cE} q}^2_{\cE} \leq 0$. Equality holds if and only if $(\grad_{\cE} q)_{\iph} = 0$ for every $i$, that is, $q_{\ip} = q_i$ for all $i$. This means $q_1 = q_2 = \dots = q_N$, i.e.\ $q$ is constant.
+    \textit{(iii)} Taking $p = q$ in (ii) gives $(q, \Delta_{\cM} q)_{\cM} = -\norm{\partial_{\cE} q}^2_{\cE} \leq 0$. Equality holds if and only if $(\partial_{\cE} q)_{\iph} = 0$ for every $i$, that is, $q_{\ip} = q_i$ for all $i$. This means $q_1 = q_2 = \dots = q_N$, i.e.\ $q$ is constant.
 
     \textit{(iv)} Here $q$ is a smooth periodic function and $q_i := q(x_i)$. Let $h = \Dlx/2$, so that $x_{\ip} = x_{\iph} + h$ and $x_i = x_{\iph} - h$. Taylor's theorem with Lagrange remainder gives
     \begin{equation*}
@@ -69,7 +69,7 @@ The discrete differential operators introduced above satisfy the following prope
     \end{equation*}
     for some $\eta_\pm$ between $x_{\iph}$ and $x_{\iph} \pm h$. Subtracting the two expansions, the even-order terms cancel, and dividing by $\Dlx = 2h$ yields
     \begin{equation*}
-        (\grad_{\cE} q)_{\iph} = \frac{q(x_{\ip}) - q(x_i)}{\Dlx} = \d_x q(x_{\iph}) + \frac{\Dlx^2}{48}\bigl(\d_x^3 q(\eta_+) + \d_x^3 q(\eta_-)\bigr).
+        (\partial_{\cE} q)_{\iph} = \frac{q(x_{\ip}) - q(x_i)}{\Dlx} = \d_x q(x_{\iph}) + \frac{\Dlx^2}{48}\bigl(\d_x^3 q(\eta_+) + \d_x^3 q(\eta_-)\bigr).
     \end{equation*}
     The last term is bounded by $\frac{\Dlx^2}{24} \norm{\d_x^3 q}_{L^\infty(\T)}$, which proves the first claim.
 
@@ -89,7 +89,7 @@ The discrete differential operators introduced above satisfy the following prope
 \end{proof}
 
 \begin{remark}
-In all schemes considered in the thesis, the scalar field $\phi$ appears exclusively through its edge-based discrete gradients $\grad_{\cE} \phi$. Any $\phi$-dependent flux, when evaluated via cell-wise differencing, produces the compact three-point Laplacian $\Delta_{\cM}$. In particular, the present formulation does not involve the central five-point stencil operator, whose non-trivial null space typically causes the classical checkerboard mode in collocated discretisations of coupled hyperbolic-elliptic problems.
+In all schemes considered in the thesis, the scalar field $\phi$ appears exclusively through its edge-based discrete gradients $\partial_{\cE} \phi$. Any $\phi$-dependent flux, when evaluated via cell-wise differencing, produces the compact three-point Laplacian $\Delta_{\cM}$. In particular, the present formulation does not involve the central five-point stencil operator, whose non-trivial null space typically causes the classical checkerboard mode in collocated discretisations of coupled hyperbolic-elliptic problems.
 \end{remark}
 
 \subsection{Interface Quantities}
@@ -121,23 +121,6 @@ For a cell $K_i$, we write $\cN(i) = \{\imh, \iph\}$ for its edges, $\mathrm{nb}
     \end{cases}
 \end{equation}
 for the mass flux out of cell $i$ through $e$, so that all edges of a cell may be treated symmetrically. 
-
-\textcolor{red}{Structural choice and source term duality need to be added in the scheme chapter.}
-
-% \begin{lemma}[Source Term Duality] 
-% \label{lem:source-pair}
-%     With $S$ as in \eqref{eq:source}, the following duality holds:
-%     \begin{equation}
-%         \sum_i \Dlx u_iS_i = -\Dlx\sum_e\bar{\rho}_e \{u\}_e (\D_\E \phi)_e.
-%     \end{equation}
-% \end{lemma}
-% \begin{proof}
-%     Replace $S_i$ with its two half-contributions from \eqref{eq:source} and shift the index in the second term, giving
-%     \begin{align*}
-%         \sum_i\Dlx u_i S_i &= -\frac{\Dlx}{2} \sum_e \bar{\rho}_e (\D_\E\phi)_e u_i - \frac{\Dlx}{2} \sum_e \bar{\rho}_e (\D_\E\phi)_e u_{\ip} \\ 
-%         &= -\Dlx \sum_e \bar{\rho}_e (\D_\E\phi)_e\frac12 (u_i + u_{\ip}).
-%     \end{align*}
-% \end{proof}
 
 Now, we present general framework for finite volume method for 1D conservation laws. 
 \section{First Order finite volume schmes for conservation laws}

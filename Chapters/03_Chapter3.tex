@@ -1,3 +1,840 @@
-\chapter{Finite Volume Schemes}
-\label{sec:finite_volume_schemes}
+\chapter{Energy-Stable Asymptotic Preserving Schemes for the EPB System}
+\label{sec:ap_schemes}
 
+The finite volume schemes of Chapter~\ref{sec:finite_volume_framework} were presented for systems of hyperbolic conservation laws. The scaled EPB model \eqref{eq:epb_mass_scaled}--\eqref{eq:epb_poisson_scaled} does not fit directly into this setting, for three reasons. First, the electrostatic force $-\rho\, \d_x \phi$ in the momentum equation \eqref{eq:epb_momentum_scaled} is a non-conservative source term. Second, the potential is not evolved in time but is determined by the density through the non-linear elliptic equation \eqref{eq:epb_poisson_scaled}, so that the system is of mixed hyperbolic-elliptic type. Third, the coupling between the density and the potential becomes stiff as $\lambda \to 0$. As discussed in Section~\ref{sec:time_integration}, an explicit Godunov type scheme then has to resolve the Debye length, i.e.\ $\Dlt, \Dlx = \bigO(\lambda)$, which is not affordable in the quasineutral regime.
+
+In this chapter we construct two finite volume schemes for the EPB model, one of first order and one of second order, which are designed to meet the following requirements.
+\begin{enumerate}[label=(\roman*), topsep=0pt]
+    \item \emph{Positivity.} The ion density remains positive, $\rho^n_i > 0$ for all $i$ and $n$, so that the numerical solution stays in the set of physical states \eqref{eq:physical_states}.
+    \item \emph{Energy stability.} The scheme satisfies a discrete counterpart of the energy estimate \eqref{eq:energy_estimate}, i.e.\ a discrete total energy does not increase in time.
+    \item \emph{Asymptotic preserving (AP) property.} The stability condition on $\Dlt$ and $\Dlx$ does not depend on $\lambda$, and for $\lambda \to 0$ the scheme reduces to a consistent discretization of the ICE model \eqref{eq:ice_mass_scaled}--\eqref{eq:ice_poisson_scaled}.
+\end{enumerate}
+The three requirements are not independent of each other. The energy estimate is the only a priori bound available for the EPB model which is uniform in $\lambda$, and therefore a discrete energy inequality is the natural notion of stability for a scheme that is used in both the dispersive regime $\lambda = \bigO(1)$ and the quasineutral regime $\lambda \ll 1$. The numerical fluxes and the discretization of the source term are thus chosen such that the calculation leading to the total energy identity \eqref{eq:total_energy} can be repeated on the discrete level.
+
+Throughout this chapter we use the mesh, the discrete operators and the interface quantities of Section~\ref{sec:mesh_unknowns}. Two conventions are fixed from now on. Since $\lambda$ is a fixed parameter of the scheme, we drop the superscript $\lambda$ and write $(\rho, u, \phi)$ for $(\rho^\lambda, u^\lambda, \phi^\lambda)$. Moreover, the analysis is carried out on the periodic interval $\T$, as in Chapter~\ref{sec:finite_volume_framework}. The boundary enters the analysis only through the summation by parts formula of Proposition~\ref{prop:properties_discrete_op}(i). Its boundary terms also vanish if the edge quantity is zero on the boundary edges, which is the case for the numerical fluxes and for the discrete gradient of the potential under the boundary conditions \eqref{eq:initial_boundary_con}.
+
+The chapter is organized as follows. In Section~\ref{sec:discrete_energy} we define the discrete energy and collect the structural choices that are common to both schemes. Section~\ref{sec:fo_semi_discrete} introduces the first order scheme in semi-discrete form and establishes its energy dissipation. The fully discrete first order scheme and its energy stability are the subject of Section~\ref{sec:fo_fully_discrete}. In Section~\ref{sec:density_dissipation} the scheme is supplemented with a density dissipation which removes grid scale oscillations in the dispersive regime. Finally, Section~\ref{sec:second_order_scheme} presents the second order scheme, which combines the reconstruction of Section~\ref{sec:second_order} with the ARS(2,2,2) time integration of Section~\ref{subsec:imex_rk}. For the second order scheme, energy dissipation is proven on the semi-discrete level only.
+
+\section{Discrete Energy and Structural Choices}
+\label{sec:discrete_energy}
+The discrete counterpart of the total energy in \eqref{eq:energy_estimate} is defined by
+\begin{equation}
+    \label{eq:discrete_energy}
+    \mathcal{E}_h = \underbrace{\sum_i \Dlx\, \frac12 \rho_i u_i^2}_{=:\, \mathcal{E}^{\textup{kin}}} + \underbrace{\frac{\lambda^2}{2} \sum_e \Dlx \left((\partial_{\cE}\phi)_e\right)^2 + \sum_i \Dlx\, e^{\phi_i}(\phi_i - 1)}_{=:\, \mathcal{E}^{\textup{pot}}}.
+\end{equation}
+The kinetic energy and the electron contribution $e^{\phi}(\phi - 1)$ are cell-centred, whereas the field energy $\frac{\lambda^2}{2}(\d_x\phi)^2$ is edge-centred, since the discrete gradient $\partial_{\cE}\phi$ lives on the edges. In terms of the inner products \eqref{eq:discrete_inner_prod}, the field energy is $\frac{\lambda^2}{2}\norm{\partial_{\cE}\phi}^2_{\cE}$.
+
+Both schemes of this chapter are built on the following three structural choices.
+\begin{enumerate}[label=(S\arabic*), topsep=0pt]
+    \item \label{item:S1} Any dissipation in the mass flux is defined on the edges. In the discrete energy calculation it is then paired with the edge gradient $\partial_{\cE}\phi$ located at the same position, and gives an exact quadratic (perfect-square) term. A cell-centred stabilization would require an interpolation to the edge, and typically loses this exact quadratic structure.
+    \item \label{item:S2} The source term of the momentum equation is defined on the edges and distributed to the two adjacent cells with equal weights:
+    \begin{equation}
+        \label{eq:source}
+        S_i = -\frac12 \left[\bar{\rho}_{\iph} (\partial_{\cE}\phi)_{\iph} + \bar{\rho}_{\imh} (\partial_{\cE}\phi)_{\imh}\right],
+    \end{equation}
+    where $\bar{\rho}_{\iph} = \mathrm{LM}(\rho_i, \rho_{\ip})$ denotes the logarithmic mean \eqref{eq:log_mean}.
+    \item \label{item:S3} The convective mass flux is taken as $\bar{\rho}_e \{u\}_e$, where $\bar{\rho}_e$ is the logarithmic mean and $\{u\}_e$ is the averaged velocity \eqref{eq:avg-jump-pm}.
+\end{enumerate}
+The choices \ref{item:S2} and \ref{item:S3} use the same interface density $\bar{\rho}_e$. On the continuous level, the term $\d_x(\rho u)\phi$ in the potential energy identity \eqref{eq:potential_energy} and the term $\rho u\, \d_x \phi$ in the kinetic energy identity \eqref{eq:kinetic_energy} combine to the divergence $\d_x(\rho\phi u)$, which is the step that yields the total energy identity \eqref{eq:total_energy}.
+
+\begin{lemma}[Source Term Duality]
+    \label{lem:source-pair}
+    With $S$ as in \eqref{eq:source}, the following duality holds:
+    \begin{equation}
+        \label{eq:source_duality}
+        \sum_i \Dlx\, u_i S_i = -\Dlx \sum_e \bar{\rho}_e \{u\}_e (\partial_{\cE}\phi)_e.
+    \end{equation}
+\end{lemma}
+\begin{proof}
+    Replace $S_i$ with its two half-contributions from \eqref{eq:source} and shift the index $i \mapsto i+1$ in the second one, which is admissible by periodicity. With $e = \iph$ this gives
+    \begin{align*}
+        \sum_i \Dlx\, u_i S_i &= -\frac{\Dlx}{2} \sum_e \bar{\rho}_e (\partial_{\cE}\phi)_e\, u_i - \frac{\Dlx}{2} \sum_e \bar{\rho}_e (\partial_{\cE}\phi)_e\, u_{\ip} \\
+        &= -\Dlx \sum_e \bar{\rho}_e (\partial_{\cE}\phi)_e\, \frac12 (u_i + u_{\ip}),
+    \end{align*}
+    which is \eqref{eq:source_duality} by the definition of $\{u\}_e$ in \eqref{eq:avg-jump-pm}.
+\end{proof}
+
+\section{First Order Finite Volume Scheme}
+\label{sec:fo_semi_discrete}
+This section presents the first-order finite-volume discretisation employed to approximate the EPB system \eqref{eq:epb_mass_scaled}--\eqref{eq:epb_poisson_scaled} on a mesh. The scheme is obtained by integrating the balance laws over each control volume, computing numerical fluxes at cell interfaces from a piecewise-constant representation $\rho_i(t), u_i(t)$ and $\phi_i(t)$ of the solution, and then coupling this with a discretisation of the elliptic equation \eqref{eq:epb_poisson_scaled}.
+
+We begin by presenting the numerical fluxes. The mass flux is given by
+\begin{equation}
+    \label{eq:mass_flux}
+    F_e = \bar{\rho}_e \{u\}_e - Q_e,
+\end{equation}
+where the dissipation term $Q_e$ will be specified subsequently. The convective momentum flux is taken in an upwind form determined by the sign of $F_e$:
+\begin{equation}
+    \label{eq:mom_flux}
+    G_e = u^{\textup{up}}_e F_e, \quad u^{\textup{up}}_e =
+    \begin{cases}
+        u_i, & F_e \geq 0, \\
+        u_{\ip}, & F_e < 0.
+    \end{cases}
+\end{equation}
+The numerical fluxes \eqref{eq:mass_flux}--\eqref{eq:mom_flux} are constructed within Tadmor's entropy-stable framework \cite{T2003Entropy}, taking the total energy as the entropy function. The mass flux consists of an energy-conserving term and a sign-definite dissipation. For the conservative part, the convective mass flux $\bar{\rho}_e\{u\}_e$ is used, which guarantees mass-flux/source-term duality, see Lemma~\ref{lem:source-pair}. The upwind component $G_e$ provides the sole dissipation in the semi-discrete energy balance, as established in Theorem~\ref{thm:fo_semi_energy}. The discrete source term is specified as in \eqref{eq:source}. In contrast to the staggered approach in \cite{ARUN2025}, the present collocated-grid formulation uses the logarithmic mean to approximate the interfacial density both in the mass flux and in the source term. Finally, applying the discrete Laplacian operator from \eqref{eq:discrete_op} to the Poisson equation leads to the semi-discrete scheme:
+\begin{subequations}
+    \label{eq:fo_semi}
+    \begin{align}
+        \frac{\dd \rho_i}{\dd t} + (\divm F)_i &= 0, \label{eq:fo_semi_mass} \\
+        \frac{\dd (\rho u)_i}{\dd t} + (\divm G)_i &= S_i, \label{eq:fo_semi_mom} \\
+        -\lambda^2 (\Delta_{\cM} \phi)_i + e^{\phi_i} &= \rho_i. \label{eq:fo_semi_poisson}
+    \end{align}
+\end{subequations}
+In the next step, we establish an energy dissipation property for the scheme \eqref{eq:fo_semi}.
+
+\begin{theorem}[First-order semi-discrete energy dissipation]
+    \label{thm:fo_semi_energy}
+    Let $(\rho, u, \phi)$ solve the scheme \eqref{eq:fo_semi} with $\rho > 0$. Then
+    \begin{equation}
+        \label{eq:fo_semi_dissipation}
+        \frac{\dd \mathcal{E}_h}{\dd t} = -\frac12 \sum_e |F_e| (\delta u_e)^2 - \Dlx \sum_e (\partial_{\cE}\phi)_e Q_e.
+    \end{equation}
+    In particular, when $Q_e \equiv 0$, we get the unconditional stability:
+    \begin{equation*}
+        \frac{\dd \mathcal{E}_h}{\dd t} \leq 0.
+    \end{equation*}
+\end{theorem}
+\begin{proof}
+    Differentiating the functional
+    \begin{equation*}
+        \mathcal{E}^{\textup{pot}} = \frac{\lambda^2}{2} \sum_e \Dlx \left((\partial_{\cE}\phi)_e\right)^2 + \sum_i \Dlx\, e^{\phi_i}(\phi_i - 1)
+    \end{equation*}
+    with respect to $t$, using the identity
+    \begin{equation*}
+        \frac{\dd}{\dd t}\left[e^{\phi}(\phi - 1)\right] = \phi\, \frac{\dd}{\dd t}\left[e^{\phi}\right],
+    \end{equation*}
+    followed by the properties (i)--(ii) from Proposition~\ref{prop:properties_discrete_op}, and finally invoking the discrete Poisson equation \eqref{eq:fo_semi_poisson}, one obtains
+    \begin{align}
+        \frac{\dd}{\dd t} \mathcal{E}^{\textup{pot}} &= \sum_i \Dlx\, \phi_i\, e^{\phi_i} \frac{\dd \phi_i}{\dd t} + \lambda^2 \Dlx \sum_e (\partial_{\cE}\phi)_e \frac{\dd}{\dd t}(\partial_{\cE}\phi)_e \notag \\
+        &= \sum_i \Dlx\, \phi_i \left[e^{\phi_i} \frac{\dd \phi_i}{\dd t} - \lambda^2 \Bigl(\Delta_{\cM} \frac{\dd \phi}{\dd t}\Bigr)_i\right] \label{eq:pot_step} \\
+        &= \sum_i \Dlx\, \phi_i \left[e^{\phi_i} \frac{\dd \phi_i}{\dd t} + \frac{\dd \rho_i}{\dd t} - \frac{\dd \phi_i}{\dd t} e^{\phi_i}\right] \notag \\
+        &= -\sum_i \Dlx\, \phi_i (\divm F)_i \notag \\
+        &= \Dlx \sum_e (\partial_{\cE}\phi)_e F_e. \label{eq:pot_flux}
+    \end{align}
+    Note that no property of $F$, $G$ or $S$ has been used. Hence, \eqref{eq:pot_flux} holds for any consistent mass flux.
+
+    We next evaluate the temporal derivative of the discrete kinetic energy. We start from the identity
+    \begin{equation*}
+        \frac{\dd}{\dd t}\Bigl(\frac12 \rho u^2\Bigr) = u\, \frac{\dd}{\dd t}(\rho u) - \frac12 u^2\, \frac{\dd \rho}{\dd t},
+    \end{equation*}
+    and invoke \eqref{eq:fo_semi_mass}--\eqref{eq:fo_semi_mom} together with two applications of Proposition~\ref{prop:properties_discrete_op}(i). Subsequently, we use the discrete relation
+    \begin{equation*}
+        \Dlx (\partial_{\cE} u^2)_e = (u_i + u_{\ip})\, \delta u_e,
+    \end{equation*}
+    which follows from applying the discrete product rule to $u^2$ and get
+    \begin{equation}
+        \label{eq:kin_rate}
+        \frac{\dd}{\dd t} \mathcal{E}^{\textup{kin}} = \sum_i \Dlx\, u_i S_i + \sum_e \delta u_e \Bigl[G_e - \tfrac12 F_e (u_i + u_{\ip})\Bigr].
+    \end{equation}
+    Using the upwind flux \eqref{eq:mom_flux}, the expression in the brackets can be evaluated to get
+    \begin{equation}
+        \label{eq:upwind_identity}
+        G_e - \frac12 F_e (u_i + u_{\ip}) = F_e \Bigl[u^{\textup{up}}_e - \frac12 (u_i + u_{\ip})\Bigr] = -\frac12 |F_e|\, \delta u_e,
+    \end{equation}
+    and hence the second sum in \eqref{eq:kin_rate} is non-positive.
+
+    By Lemma~\ref{lem:source-pair}, the first sum in \eqref{eq:kin_rate} is $-\Dlx \sum_e \bar{\rho}_e \{u\}_e (\partial_{\cE}\phi)_e$. Adding \eqref{eq:pot_flux} and using the expression $F_e - \bar{\rho}_e \{u\}_e = -Q_e$ leads to
+    \begin{equation*}
+        \Dlx \sum_e (\partial_{\cE}\phi)_e F_e - \Dlx \sum_e \bar{\rho}_e \{u\}_e (\partial_{\cE}\phi)_e = -\Dlx \sum_e (\partial_{\cE}\phi)_e Q_e,
+    \end{equation*}
+    which gives the dissipation \eqref{eq:fo_semi_dissipation}.
+\end{proof}
+
+\begin{remark}
+    \label{rem:Q_needed}
+    Theorem~\ref{thm:fo_semi_energy} holds with $Q_e \equiv 0$ since upwinding provides the needed semi-discrete dissipation. A nonzero $Q_e$ is required only after time discretisation because: (i) the time step generates kinetic energy $\frac{1}{2\Dlt} \sum_i \Dlx\, \rho^{n+1}_i (u^{n+1}_i - u^n_i)^2$, which has no semi-discrete counterpart and is not fully dissipated by upwinding; (ii) the electric force must enter the mass flux implicitly to remain consistent with the quasineutral limit $\lambda \to 0$. Both are achieved by $Q_e = \eta_e\, \Dlt\, (\partial_{\cE}\phi^{n+1})_e$, which is $\bigO(\Dlt)$ and vanishes as $\Dlt \to 0$. At first order, we choose $\eta_e$ so as to control this kinetic-energy production while in second order, IMEX-stage consistency imposes $\eta_e = \gamma \bar{\rho}_e$, with $\gamma$ a Runge--Kutta coefficient.
+\end{remark}
+
+\section{Fully Discrete Scheme}
+\label{sec:fo_fully_discrete}
+Assume that $(\rho^n, u^n, \phi^n)$ is given with $\rho^n > 0$ and with $\phi^n$ satisfying the Poisson equation at level $n$. The numerical scheme computes $(\rho^{n+1}, u^{n+1}, \phi^{n+1})$ as the solution of
+\begin{subequations}
+    \label{eq:fo_fully}
+    \begin{align}
+        \frac{\rho^{n+1}_i - \rho^n_i}{\Dlt} + (\divm F^{n+1})_i &= 0, \label{eq:fo_mass} \\
+        \frac{(\rho u)^{n+1}_i - (\rho u)^n_i}{\Dlt} + (\divm G^{n+1})_i &= S^{n+1}_i, \label{eq:fo_mom} \\
+        -\lambda^2 (\Delta_{\cM} \phi^{n+1})_i + e^{\phi^{n+1}_i} &= \rho^{n+1}_i, \label{eq:fo_poisson}
+    \end{align}
+\end{subequations}
+where the convective fluxes $F^{n+1}$ and $G^{n+1}$ are given by \eqref{eq:mass_flux}--\eqref{eq:mom_flux} and are computed using $(\rho^n, u^n)$. The stabilisation term is chosen as $Q_e = \eta_e\, \Dlt\, (\partial_{\cE}\phi^{n+1})_e$, while the source term $S^{n+1}$ is defined as in \eqref{eq:source}; both are evaluated at $(\rho^n, \phi^{n+1})$. The updates \eqref{eq:fo_mass} and \eqref{eq:fo_poisson} are coupled through $Q$ and are solved together for $\phi^{n+1}$ using Newton's method, along the lines of \cite{ARUN2025}. After computing $\phi^{n+1}$, both $\rho^{n+1}$ and $u^{n+1}$ can be obtained by explicit evaluation.
+
+We now turn to the derivation of the energy dissipation property associated with the fully discrete scheme \eqref{eq:fo_fully}.
+
+\begin{lemma}[Discrete Potential Energy Identity]
+    \label{lem:pot_id}
+    Any solution of \eqref{eq:fo_mass}--\eqref{eq:fo_poisson} satisfies
+    \begin{equation}
+        \label{eq:pot_id}
+        \frac{\mathcal{E}^{\textup{pot},n+1} - \mathcal{E}^{\textup{pot},n}}{\Dlt} + \frac{\cR^{\textup{pot}}}{\Dlt} = \Dlx \sum_e (\partial_{\cE}\phi^{n+1})_e F^{n+1}_e,
+    \end{equation}
+    where, with $\psi_i := \phi^{n+1}_i - \phi^n_i$,
+    \begin{equation}
+        \label{eq:Rpot}
+        \cR^{\textup{pot}} = \frac{\lambda^2}{2} \Dlx \sum_e \bigl((\partial_{\cE}\psi)_e\bigr)^2 + \sum_i \Dlx\, e^{\phi^n_i} \bigl(e^{\psi_i} - \psi_i - 1\bigr) \geq 0.
+    \end{equation}
+\end{lemma}
+\begin{proof}
+    Multiplying the mass update \eqref{eq:fo_mass} by $\Dlx\, \phi^{n+1}_i$ and summing over the cells, we get
+    \begin{equation*}
+        \sum_i \Dlx\, \phi^{n+1}_i \Bigl(\frac{\rho^{n+1}_i - \rho^n_i}{\Dlt}\Bigr) + \sum_i \Dlx\, \phi^{n+1}_i (\divm F^{n+1})_i = 0.
+    \end{equation*}
+    Using Proposition~\ref{prop:properties_discrete_op}(i) and the expression for the mass flux, the second term yields the negative of the right-hand side of \eqref{eq:pot_id}.
+
+    To treat the time-derivative term, we apply \eqref{eq:fo_poisson} at both time levels $n$ and $n+1$ and write
+    \begin{equation}
+        \label{eq:rho_diff}
+        \rho^{n+1}_i - \rho^n_i = -\lambda^2 (\Delta_{\cM}\psi)_i + \bigl(e^{\phi^{n+1}_i} - e^{\phi^n_i}\bigr).
+    \end{equation}
+    Next, we estimate the field contribution to the potential energy. Using $\Delta_{\cM} = \divm \circ\, \partial_{\cE}$ and Proposition~\ref{prop:properties_discrete_op}(ii), we obtain
+    \begin{equation*}
+        -\lambda^2 \sum_i \Dlx\, \phi^{n+1}_i (\Delta_{\cM}\psi)_i = \lambda^2 \Dlx \sum_e (\partial_{\cE}\phi^{n+1})_e (\partial_{\cE}\psi)_e.
+    \end{equation*}
+    Applying the identity $a(a-b) = \frac12 (a^2 - b^2) + \frac12 (a-b)^2$ with $a = (\partial_{\cE}\phi^{n+1})_e$, $b = (\partial_{\cE}\phi^n)_e$ and $a - b = (\partial_{\cE}\psi)_e$ gives
+    \begin{equation}
+        \label{eq:field_part}
+        \begin{split}
+            -\lambda^2 \sum_i \Dlx\, \phi^{n+1}_i (\Delta_{\cM}\psi)_i &= \underbrace{\frac{\lambda^2}{2} \Dlx \sum_e \Bigl[\bigl((\partial_{\cE}\phi^{n+1})_e\bigr)^2 - \bigl((\partial_{\cE}\phi^n)_e\bigr)^2\Bigr]}_{\text{field part of } \mathcal{E}^{\textup{pot},n+1} - \mathcal{E}^{\textup{pot},n}} \\
+            &\quad + \underbrace{\frac{\lambda^2}{2} \Dlx \sum_e \bigl((\partial_{\cE}\psi)_e\bigr)^2}_{\text{first term of } \cR^{\textup{pot}}}.
+        \end{split}
+    \end{equation}
+    We next consider the electron contribution. Define $\Psi(s) := e^s(s-1)$, so that $\Psi'(s) = s e^s$. Let $x = \phi^{n+1}_i$ and $y = \phi^n_i$. A direct calculation yields
+    \begin{equation}
+        \label{eq:Psi_ineq}
+        x(e^x - e^y) - [\Psi(x) - \Psi(y)] = e^x - e^y(x - y + 1) = e^y \bigl(e^{x-y} - (x-y) - 1\bigr) \geq 0,
+    \end{equation}
+    where the non-negativity follows from the elementary inequality $e^s \geq 1 + s$ for all $s \in \R$. Multiplying \eqref{eq:Psi_ineq} by $\Dlx$, setting $x - y = \psi_i$, and summing over all cells, we obtain
+    \begin{equation}
+        \label{eq:electron_part}
+        \sum_i \Dlx\, \phi^{n+1}_i \bigl(e^{\phi^{n+1}_i} - e^{\phi^n_i}\bigr) = \underbrace{\sum_i \Dlx \bigl[\Psi(\phi^{n+1}_i) - \Psi(\phi^n_i)\bigr]}_{\text{electron part of } \mathcal{E}^{\textup{pot},n+1} - \mathcal{E}^{\textup{pot},n}} + \underbrace{\sum_i \Dlx\, e^{\phi^n_i} \bigl(e^{\psi_i} - \psi_i - 1\bigr)}_{\text{remaining terms of } \cR^{\textup{pot}}}.
+    \end{equation}
+    Adding \eqref{eq:field_part} and \eqref{eq:electron_part}, and dividing both sides by $\Dlt$, gives
+    \begin{equation}
+        \label{eq:pot_sum}
+        -\frac{\Dlx}{\Dlt} \sum_i \lambda^2 \phi^{n+1}_i (\Delta_{\cM}\psi)_i + \sum_i \frac{\Dlx}{\Dlt}\, \phi^{n+1}_i \bigl(e^{\phi^{n+1}_i} - e^{\phi^n_i}\bigr) = \frac{\mathcal{E}^{\textup{pot},n+1} - \mathcal{E}^{\textup{pot},n}}{\Dlt} + \frac{\cR^{\textup{pot}}}{\Dlt}.
+    \end{equation}
+    Using \eqref{eq:rho_diff} and the mass update \eqref{eq:fo_mass} on the left hand side, we finally get
+    \begin{equation}
+        \label{eq:pot_final}
+        \Dlx \sum_e (\partial_{\cE}\phi^{n+1})_e F^{n+1}_e = \frac{\mathcal{E}^{\textup{pot},n+1} - \mathcal{E}^{\textup{pot},n}}{\Dlt} + \frac{\cR^{\textup{pot}}}{\Dlt}.
+    \end{equation}
+\end{proof}
+
+\begin{lemma}[Discrete Kinetic Energy Identity]
+    \label{lem:kin_id}
+    Any solution of \eqref{eq:fo_mass}--\eqref{eq:fo_poisson} satisfies
+    \begin{equation}
+        \label{eq:kin_id}
+        \begin{split}
+            \frac{\mathcal{E}^{\textup{kin},n+1} - \mathcal{E}^{\textup{kin},n}}{\Dlt} + \frac12 \sum_e |F^{n+1}_e| (\delta u^n_e)^2 &= \frac{1}{2\Dlt} \sum_i \Dlx\, \rho^{n+1}_i (u^{n+1}_i - u^n_i)^2 \\
+            &\quad - \Dlx \sum_e \bar{\rho}^n_e \{u^n\}_e (\partial_{\cE}\phi^{n+1})_e.
+        \end{split}
+    \end{equation}
+\end{lemma}
+\begin{proof}
+    Subtracting $u^n_i$ times \eqref{eq:fo_mass} from \eqref{eq:fo_mom} and using the identity $(\rho u)^{n+1} - (\rho u)^n - u^n(\rho^{n+1} - \rho^n) = \rho^{n+1}(u^{n+1} - u^n)$ yields the velocity update
+    \begin{equation}
+        \label{eq:vel_update}
+        \rho^{n+1}_i \frac{u^{n+1}_i - u^n_i}{\Dlt} + (\divm G^{n+1})_i - u^n_i (\divm F^{n+1})_i = S^{n+1}_i.
+    \end{equation}
+    Multiplying the above by $\Dlx\, u^n_i$ and summing over all cells $i$ leads to
+    \begin{equation}
+        \label{eq:vel_tested}
+        \begin{split}
+            \Dlx \sum_i u^n_i \rho^{n+1}_i \frac{u^{n+1}_i - u^n_i}{\Dlt} + \Dlx \sum_i u^n_i (\divm G^{n+1})_i &- \Dlx \sum_i (u^n_i)^2 (\divm F^{n+1})_i \\
+            &= \Dlx \sum_i u^n_i S^{n+1}_i.
+        \end{split}
+    \end{equation}
+    To handle the temporal difference term, we use the algebraic identity $b(a-b) = \frac12 (a^2 - b^2) - \frac12 (a-b)^2$ with $a = u^{n+1}_i$ and $b = u^n_i$. Upon subsequently using the mass update \eqref{eq:fo_mass}, one obtains
+    \begin{equation}
+        \label{eq:time_diff}
+        \begin{split}
+            \Dlx \sum_i u^n_i \rho^{n+1}_i \frac{u^{n+1}_i - u^n_i}{\Dlt} &= \frac{\mathcal{E}^{\textup{kin},n+1} - \mathcal{E}^{\textup{kin},n}}{\Dlt} + \frac12 \sum_i \Dlx\, (u^n_i)^2 (\divm F^{n+1})_i \\
+            &\quad - \frac{1}{2\Dlt} \sum_i \Dlx\, \rho^{n+1}_i (u^{n+1}_i - u^n_i)^2.
+        \end{split}
+    \end{equation}
+    For the treatment of the convective fluxes, we combine the second term on the right-hand side of \eqref{eq:time_diff} with the remaining terms on the left-hand side of \eqref{eq:vel_tested}. Applying Proposition~\ref{prop:properties_discrete_op}(i) twice yields
+    \begin{equation*}
+        -\sum_e \delta u_e \Bigl[G^{n+1}_e - \frac12 F^{n+1}_e (u^n_i + u^n_{\ip})\Bigr],
+    \end{equation*}
+    which, by \eqref{eq:upwind_identity}, can be rewritten as $\frac12 \sum_e |F^{n+1}_e| (\delta u^n_e)^2$.
+
+    Finally, Lemma~\ref{lem:source-pair} implies that the source contribution on the right-hand side of \eqref{eq:vel_tested} is given by $-\Dlx \sum_e \bar{\rho}^n_e \{u^n\}_e (\partial_{\cE}\phi^{n+1})_e$. Collecting these three contributions leads to \eqref{eq:kin_id}.
+\end{proof}
+
+Using the two lemmas stated above, we establish the following energy stability result for the scheme \eqref{eq:fo_fully}. The argument also shows that the density remains positive.
+
+\begin{theorem}[First-order Fully-Discrete Energy Stability]
+    \label{thm:fo_fully_energy}
+    Let $\rho^n > 0$ and suppose that at every cell
+    \begin{equation}
+        \tag{CFL}
+        \label{eq:cond_CFL}
+        \frac{\Dlt}{\Dlx} \bigl(|F_{\iph}| + |F_{\imh}|\bigr) \leq \frac15 \rho^n_i,
+    \end{equation}
+    and that at every edge
+    \begin{equation}
+        \tag{H}
+        \label{eq:cond_H}
+        \eta_e \geq \frac{(\bar{\rho}^n_e)^2}{\check{\rho}^{n+1}_e},
+    \end{equation}
+    with $\check{\rho}$ the harmonic edge mean \eqref{eq:harm}. Then $\mathcal{E}^{n+1}_h \leq \mathcal{E}^n_h$ and $\rho^{n+1}_i \geq \frac45 \rho^n_i > 0$ for all $i$.
+\end{theorem}
+\begin{proof}
+    Using the mass update \eqref{eq:fo_mass} and the CFL condition \eqref{eq:cond_CFL},
+    \begin{equation}
+        \label{eq:positivity}
+        \rho^{n+1}_i \geq \rho^n_i - \frac{\Dlt}{\Dlx} \bigl(|F_{\iph}| + |F_{\imh}|\bigr) \geq \frac45 \rho^n_i > 0.
+    \end{equation}
+    We begin with the potential energy balance \eqref{eq:pot_id} established in Lemma~\ref{lem:pot_id}, neglect the non-negative remainder term $\cR^{\textup{pot}} \geq 0$, and subsequently add the resulting inequality to the kinetic energy balance \eqref{eq:kin_id} from Lemma~\ref{lem:kin_id} and get
+    \begin{equation}
+        \label{eq:energy_sum}
+        \begin{split}
+            \frac{\mathcal{E}^{n+1}_h - \mathcal{E}^n_h}{\Dlt} + \frac12 \sum_e |F^{n+1}_e| (\delta u^n_e)^2 &\leq \frac{1}{2\Dlt} \sum_i \Dlx\, \rho^{n+1}_i (u^{n+1}_i - u^n_i)^2 \\
+            &\quad - \Dlx \sum_e \bar{\rho}^n_e \{u^n\}_e (\partial_{\cE}\phi^{n+1})_e \\
+            &\quad + \Dlx \sum_e (\partial_{\cE}\phi^{n+1})_e F^{n+1}_e,
+        \end{split}
+    \end{equation}
+    Since $F^{n+1}_e - \bar{\rho}^n_e \{u^n\}_e = -\eta_e\, \Dlt\, (\partial_{\cE}\phi^{n+1})_e$, the last two terms on the right-hand side gives
+    \begin{equation}
+        \label{eq:eta_term}
+        \Dlx \sum_e (\partial_{\cE}\phi^{n+1})_e \bigl[F_e - \bar{\rho}^n_e \{u\}_e\bigr] = -\Dlt \Dlx \sum_e \eta_e \bigl((\partial_{\cE}\phi^{n+1})_e\bigr)^2.
+    \end{equation}
+    Hence,
+    \begin{equation}
+        \label{eq:energy_pre}
+        \begin{split}
+            \frac{\mathcal{E}^{n+1}_h - \mathcal{E}^n_h}{\Dlt} + \frac12 \sum_e |F^{n+1}_e| (\delta u^n_e)^2 &+ \Dlt \Dlx \sum_e \eta_e \bigl((\partial_{\cE}\phi^{n+1})_e\bigr)^2 \\
+            &\leq \frac{1}{2\Dlt} \sum_i \Dlx\, \rho^{n+1}_i (u^{n+1}_i - u^n_i)^2.
+        \end{split}
+    \end{equation}
+    We now show that the right-hand side can be absorbed into the two dissipative terms appearing on the left-hand side.
+
+    With the outward convention \eqref{eq:outward-conven}, $G_{i,e} - u^n_i F_{i,e}$ vanishes on outflow edges and equals $F^-_{i,e}(u^n_{\mathrm{nb}(i,e)} - u^n_i)$ on inflow edges, we can then recast the velocity update \eqref{eq:vel_update} in the form
+    \begin{equation}
+        \label{eq:vel_recast}
+        \rho^{n+1}_i \frac{u^{n+1}_i - u^n_i}{\Dlt} = S^{n+1}_i - \frac{1}{\Dlx} \sum_{e \in \cN(i)} F^-_{i,e} (u^n_{\mathrm{nb}(i,e)} - u^n_i),
+    \end{equation}
+    Squaring and using the identity $(a+b)^2 \leq 2a^2 + 2b^2$ on the right-hand side gives
+    \begin{equation}
+        \label{eq:vel_sq}
+        \frac12 \rho^{n+1}_i (u^{n+1}_i - u^n_i)^2 \leq \Dlt^2 \frac{(S^{n+1}_i)^2}{\rho^{n+1}_i} + \frac{\Dlt^2}{\rho^{n+1}_i \Dlx^2} \Bigl(\sum_{e \in \cN(i)} F^-_{i,e} (u^n_{\mathrm{nb}} - u^n_i)\Bigr)^2.
+    \end{equation}
+    By \ref{item:S2} and noting $(a+b)^2 \leq 2a^2 + 2b^2$,
+    \begin{equation*}
+        (S^{n+1}_i)^2 \leq \frac12 \Bigl[\bigl(\bar{\rho}_{\iph} (\partial_{\cE}\phi^{n+1})_{\iph}\bigr)^2 + \bigl(\bar{\rho}_{\imh} (\partial_{\cE}\phi^{n+1})_{\imh}\bigr)^2\Bigr].
+    \end{equation*}
+    Summing $\Dlt \Dlx\, (S^{n+1}_i)^2 / \rho^{n+1}_i$ over cells and regrouping by edges, each edge $e = \iph$ occurring once for cell $i$ and once for cell $i+1$, gives
+    \begin{equation}
+        \label{eq:source_bound}
+        \begin{split}
+            \Dlt \sum_i \Dlx\, \frac{(S^{n+1}_i)^2}{\rho^{n+1}_i} &\leq \frac{\Dlt \Dlx}{2} \sum_e \bigl(\bar{\rho}^n_e (\partial_{\cE}\phi^{n+1})_e\bigr)^2 \Bigl(\frac{1}{\rho^{n+1}_i} + \frac{1}{\rho^{n+1}_{\ip}}\Bigr) \\
+            &= \Dlt \Dlx \sum_e \frac{(\bar{\rho}^n_e)^2}{\check{\rho}^{n+1}_e} \bigl((\partial_{\cE}\phi^{n+1})_e\bigr)^2.
+        \end{split}
+    \end{equation}
+    Observe that this regrouping naturally produces the harmonic edge mean, and it is this quantity that enforces the stability condition on the parameter $\eta_e$.
+
+    To estimate the convective part, we apply the Cauchy--Schwarz inequality with weights $|F^-_{i,e}|$, and note that the second term on the right-hand side of \eqref{eq:vel_sq}, when summed and divided by $\Dlt$, contributes at most
+    \begin{equation}
+        \label{eq:conv_part}
+        \sum_i \frac{\Dlt}{\Dlx} \frac{\sum_e |F^-_{i,e}|}{\rho^{n+1}_i} \sum_{e \in \cN(i)} |F^-_{i,e}| (u^n_{\mathrm{nb}} - u^n_i)^2.
+    \end{equation}
+    Using \eqref{eq:cond_CFL} and \eqref{eq:positivity}, it follows that
+    \begin{equation}
+        \label{eq:quarter}
+        \frac{\Dlt}{\Dlx} \frac{\sum_{e \in \cN(i)} |F^-_{i,e}|}{\rho^{n+1}_i} \leq \frac{\Dlt}{\Dlx} \frac{|F_{\iph}| + |F_{\imh}|}{\rho^{n+1}_i} \leq \frac{\rho^n_i / 5}{\rho^{n+1}_i} \leq \frac{5/4}{5} = \frac14.
+    \end{equation}
+    Further, upon regrouping by edges, each edge contributes $|F^-_e| (\delta u^n_e)^2 \leq |F_e| (\delta u^n_e)^2$. Hence, the term in \eqref{eq:conv_part} is at most $\frac14 \sum_e |F_e| (\delta u^n_e)^2$, dominated by the upwind term $\frac12 \sum_e |F_e| (\delta u^n_e)^2$ on the left-hand side of \eqref{eq:energy_pre}.
+
+    Both terms arising from the right-hand side of \eqref{eq:energy_pre} are therefore absorbed, and hence we get the inequality $\mathcal{E}^{n+1}_h \leq \mathcal{E}^n_h$.
+\end{proof}
+
+Note that the stability condition \eqref{eq:cond_H} on $\eta_e$ is implicit. However, under the stability condition \eqref{eq:cond_CFL}, an explicit choice can be made.
+
+\begin{corollary}[Explicit Stabilisation]
+    \label{cor:explicit_stab}
+    Under \eqref{eq:cond_CFL}, the explicit choice
+    \begin{equation}
+        \label{eq:eta_explicit}
+        \eta_e = \frac54\, \frac{(\bar{\rho}^n_e)^2}{\check{\rho}^n_e},
+    \end{equation}
+    satisfies \eqref{eq:cond_H}.
+\end{corollary}
+\begin{proof}
+    By \eqref{eq:positivity}, $\rho^{n+1}_j \geq \frac45 \rho^n_j$ for every $j$. Hence, $1/\check{\rho}^{n+1}_e \leq \frac54 / \check{\rho}^n_e$, as the harmonic mean is monotone in each argument.
+\end{proof}
+
+\begin{remark}
+    \label{rem:cfl_closed}
+    The stability condition \eqref{eq:cond_CFL} can be solved in closed form. Using the flux bound
+    \begin{equation*}
+        |F_e| \leq \bar{\rho}_e |\{u\}_e| + \eta_e \frac{\Dlt}{\Dlx} |(\delta\phi)_e|
+    \end{equation*}
+    and setting $\alpha = \Dlt/\Dlx$, \eqref{eq:cond_CFL} gives $C_i \alpha^2 + A_i \alpha \leq \frac15 \rho^n_i$, where $A_i = \sum_{e \in \cN(i)} \bar{\rho}_e |\{u\}_e|$ and $C_i = \sum_{e \in \cN(i)} \eta_e\, |(\delta\phi)_e|$. The positive root implies
+    \begin{equation}
+        \label{eq:alpha_bound}
+        \alpha \leq \frac{(2/5) \rho^n_i}{A_i + \sqrt{A_i^2 + (4/5) C_i \rho^n_i}}.
+    \end{equation}
+    In our experiments, we treat the implicit $\phi^{n+1}$ in $C_i$ explicitly.
+
+    Condition \eqref{eq:cond_CFL} alone ensures positivity, makes \eqref{eq:cond_H} explicit, and provides the bound \eqref{eq:quarter}. However, it guarantees only $\rho^{n+1} \geq \frac45 \rho^n$: near vacuum, $\Dlt$ is driven to $0$ rather than producing negative density. In the dispersive regime ($\lambda = \bigO(1)$), the EPB system develops finite-time singularities, so this is expected; however, the scheme itself may also reduce $\Dlt$ in that regime.
+\end{remark}
+
+\begin{remark}
+    \label{rem:edge_by_edge}
+    Since \eqref{eq:source_bound} is a sum over edges, it can be bounded edge-by-edge if \eqref{eq:cond_H} holds on each edge. Thus, unlike \cite{ARUN2025}, $\eta / \bar{\rho}_e$ need not be spatially uniform. If $\rho$ is smooth, then $\bar{\rho}_e / \check{\rho}_e = 1 + \bigO(\Dlx^2)$, so the right-hand side of \eqref{eq:eta_explicit} is asymptotically $\frac54 \bar{\rho}_e (1 + \bigO(\Dlx^2))$ and increases only where the density varies significantly. Because $\eta$ affects \eqref{eq:alpha_bound} via the coefficients $C_i$, using a global maximum instead of local values mainly increases the number of time steps.
+\end{remark}
+
+\section{Fully-Discrete Scheme with a Density Dissipation}
+\label{sec:density_dissipation}
+Though Theorem~\ref{thm:fo_fully_energy} holds uniformly in $\lambda$, the robustness of the underlying scheme is more pronounced in the quasineutral regime \cite{ARUN2025}. When the mesh resolves the Debye length, the ion density oscillates at the grid scale, $\min \rho$ drops, and \eqref{eq:cond_CFL} forces $\Dlt \to 0$; otherwise the density becomes negative. We attribute this failure to insufficient dissipation and fix it by adding a density-dissipation term evaluated at $n+1$ to $Q$. The modified scheme is energy-stable under an analogous CFL-type condition, and it strengthens Theorem~\ref{thm:fo_fully_energy}. The implicit dissipation is essential, including the survival in the limit $\lambda \to 0$.
+
+\subsection{Grid Scale Oscillations in the Dispersive Regime}
+\label{subsec:grid_oscillations}
+The convective part $\bar{\rho}_e \{u\}_e$ of the mass flux is a centred average, so the only density dissipation in the mass update \eqref{eq:fo_mass} is accounted by $Q$. To see its effect in different regimes, we perform a linearised analysis. To this end, set $\rho = 1 + r$, $u = u_0 + v$, $\phi$ small, with $u_0 > 0$. A constant base state gives $\eta_e \equiv \eta$. Let $\alpha = \Dlt/\Dlx$ be the mesh ratio and $\xi = u_0 \alpha$ be the CFL number. Linearising \eqref{eq:fo_mass}--\eqref{eq:fo_poisson}, and using the approximation $e^{\phi} \approx 1 + \phi$ gives the system:
+\begin{align*}
+    r^{n+1}_j &= r^n_j - \tfrac{\xi}{2} (r_{j+1} - r_{j-1})^n - \tfrac{\alpha}{2} (v_{j+1} - v_{j-1})^n + \eta \alpha^2 (\phi_{j+1} - 2\phi_j + \phi_{j-1})^{n+1}, \\
+    v^{n+1}_j &= v^n_j - \xi (v_j - v_{j-1})^n - \tfrac{\alpha}{2} (\phi_{j+1} - \phi_{j-1})^{n+1}, \\
+    \phi^{n+1}_j &- \tfrac{\lambda^2}{\Dlx^2} (\phi_{j+1} - 2\phi_j + \phi_{j-1})^{n+1} = r^{n+1}_j.
+\end{align*}
+For the Fourier modes $e^{\mathrm{i} j \vartheta}$, $\vartheta = k \Dlx \in (0, \pi]$, let $s := \sin^2(\vartheta/2)$ and $\chi_\vartheta := (1 + 4s\lambda^2/\Dlx^2)^{-1}$. Upon Fourier transform, the Poisson equation gives $\hat{\phi}^{n+1} = \chi_\vartheta \hat{r}^{n+1}$, and the remaining updates then become
+\begin{align*}
+    D_\vartheta \hat{r}^{n+1} &= (1 - \mathrm{i} \xi \sin\vartheta) \hat{r}^n - \mathrm{i} \alpha \sin\vartheta\, \hat{v}^n, \\
+    \hat{v}^{n+1} &= a_\vartheta \hat{v}^n - \mathrm{i} \alpha \sin\vartheta\, \chi_\vartheta \hat{r}^{n+1},
+\end{align*}
+where $D_\vartheta := 1 + 4 s \eta \alpha^2 \chi_\vartheta$ and $a_\vartheta := 1 - 2\xi s - \mathrm{i} \xi \sin\vartheta$. Eliminating $\hat{r}^{n+1}$ from the velocity update yields the amplification matrix
+\begin{equation*}
+    M(\vartheta) := \frac{1}{D_\vartheta}
+    \begin{pmatrix}
+        1 - \mathrm{i} \xi \sin\vartheta & -\mathrm{i} \alpha \sin\vartheta \\
+        -\mathrm{i} \alpha \sin\vartheta\, \chi_\vartheta (1 - \mathrm{i} \xi \sin\vartheta) & a_\vartheta D_\vartheta - \alpha^2 \sin^2\vartheta\, \chi_\vartheta
+    \end{pmatrix},
+\end{equation*}
+so that the dissipation acts on the density only through $D_\vartheta$.
+
+If $\lambda \gg \Dlx$, then $\chi_\vartheta \to 0$ and $M(\vartheta)$ becomes upper triangular. The velocity eigenvalue satisfies $|a_\vartheta| = \sqrt{1 - 4\xi(1-\xi)s} \leq 1$ for $\xi \leq 1$, whereas the density eigenvalue tends to
+\begin{equation*}
+    |b_\vartheta| = \frac{\sqrt{1 + \xi^2 \sin^2\vartheta}}{1 + \eta \Dlt^2/\lambda^2} \approx 1 + \tfrac12 \xi^2 \sin^2\vartheta - \frac{\eta \Dlt^2}{\lambda^2},
+\end{equation*}
+which exceeds one at $\vartheta = \pi/2$ once $u_0 \lambda > \sqrt{2\eta}\, \Dlx$. Thus centred differencing with forward Euler is unstable, and $Q$ alone cannot cure it: the Poisson equation reduces its effect by the factor $\chi_\vartheta$, leaving only the $\vartheta$-independent damping $\eta \Dlt^2/\lambda^2$. The most amplified modes have wavelength about $4\Dlx$ ($\vartheta \approx \pi/2$); the two-cell mode $\vartheta = \pi$ is not amplified. When $\lambda = \bigO(\Dlx)$, the instability disappears; then $\chi_\vartheta = \bigO(1)$, and the density is stabilised through its coupling to the upwinded velocity rather than on its own. In the limit $\lambda \ll \Dlx$, $\chi_\vartheta \to 1$ and the shift reduces to a numerical diffusion of the density with coefficient $\eta \Dlt$.
+
+This analysis explains three features of the numerical results. First, when $\lambda \gg \Dlx$ the unstable mode grows over $[0,T]$ by
+\begin{equation*}
+    \bigl(1 + \tfrac12 \xi^2\bigr)^{T/\Dlt} \approx \exp\Bigl(\tfrac12 u_0\, \xi\, \frac{T}{\Dlx}\Bigr).
+\end{equation*}
+The time-step constraint \eqref{eq:cond_CFL} mitigates this growth by decreasing $\xi$ as $\min \rho$ vanishes. The amplification becomes visible when a larger time step is employed, or when the mesh is refined while keeping $\xi$ and $\lambda$ fixed. Second, this instability does not contradict Theorem~\ref{thm:fo_fully_energy}. The associated unstable mode leaves the velocity field unchanged and generates only a weak potential; consequently, its contribution to $\mathcal{E}_h$ is too small to be captured by the energy estimate. Third, the collapse of $\Dlt$ is not a sufficient evidence that the computation has failed. In the numerical experiments, such collapse is accompanied by spurious grid-scale oscillations, whereas the proposed density-dissipation scheme remains robust and advances through this regime without difficulty.
+% TODO: the paper says "numerical experiments reported in Section 5"; add a \ref once the numerical results chapter exists.
+
+\subsection{Implicit Density Dissipation}
+\label{subsec:implicit_dd}
+\begin{definition}
+    \label{def:dd}
+    Let $(\rho^n, u^n, \phi^n)$ be given, with $\rho^n > 0$ and with $\phi^n$ satisfying \eqref{eq:fo_poisson}. The scheme computes $(\rho^{n+1}, u^{n+1}, \phi^{n+1})$ from \eqref{eq:fo_mass}--\eqref{eq:fo_poisson}, with $F$, $G$ and $S$ defined as in Section~\ref{sec:fo_fully_discrete}, except that the dissipation is
+    \begin{equation}
+        \label{eq:Q_dd}
+        Q_e = \eta_e \Dlt (\partial_{\cE}\phi^{n+1})_e + \nu_e (\partial_{\cE} e^{\phi^{n+1}})_e + \kappa (\partial_{\cE}\rho^{n+1})_e.
+    \end{equation}
+    Here $\eta_e, \nu_e \geq 0$ are coefficients defined on each edge, $\kappa \geq 0$ is a constant, and all three may depend on the solution at time $t^n$.
+\end{definition}
+
+Even though all jump quantities in \eqref{eq:Q_dd} are taken at time $t^{n+1}$, using the Poisson equation, $Q_e$ can be rewritten in terms of $\phi^{n+1}$ alone. Let
+\begin{equation*}
+    \hat{\rho}_e := \mathrm{LM}\bigl(e^{\phi^{n+1}_i}, e^{\phi^{n+1}_{\ip}}\bigr)
+\end{equation*}
+denote the logarithmic mean of the electron densities in the two cells adjacent to the edge $e$. An application of the log-mean \eqref{eq:log_mean} with $a = e^{\phi^{n+1}_i}$ and $b = e^{\phi^{n+1}_{\ip}}$ yields
+\begin{equation}
+    \label{eq:logmean_jump}
+    (\partial_{\cE} e^{\phi^{n+1}})_e = \hat{\rho}_e (\partial_{\cE}\phi^{n+1})_e.
+\end{equation}
+Using \eqref{eq:logmean_jump}, the density jump term in \eqref{eq:Q_dd} can be split as
+\begin{equation}
+    \label{eq:split}
+    \kappa\, (\partial_{\cE}\rho^{n+1})_e = \underbrace{\kappa \hat{\rho}_e\, (\partial_{\cE}\phi^{n+1})_e}_{\text{electron part}} + \underbrace{\kappa \bigl(\partial_{\cE}(\rho^{n+1} - e^{\phi^{n+1}})\bigr)_e}_{\text{net-charge part}}.
+\end{equation}
+The first part is the jump of the electron density, written as a jump of $\phi$. The second part is the jump of $\rho - e^{\phi}$, the net charge density, the difference between the ion and electron densities. Using \eqref{eq:logmean_jump}--\eqref{eq:split} and the Poisson equation \eqref{eq:fo_poisson} in \eqref{eq:Q_dd} then gives
+\begin{equation}
+    \label{eq:Q_mu}
+    Q_e = \mu_e (\partial_{\cE}\phi^{n+1})_e - \kappa \lambda^2 (\partial_{\cE}\Delta_{\cM}\phi^{n+1})_e,
+\end{equation}
+where
+\begin{equation}
+    \label{eq:mu}
+    \mu_e := \eta_e \Dlt + (\nu_e + \kappa) \hat{\rho}_e = \eta_e \Dlt + (\nu_e + \kappa)\, \mathrm{LM}\bigl(e^{\phi^{n+1}_i}, e^{\phi^{n+1}_{\ip}}\bigr).
+\end{equation}
+
+The splitting \eqref{eq:split} explains why the single parameter $\kappa$ handles both the quasineutral and dispersive regimes. As $\lambda \to 0$, the electrons follow the ions closely, so the net-charge part vanishes and only the electron part remains; this is exactly the potential dissipation of Section~\ref{sec:fo_fully_discrete}, with coefficient $\kappa \hat{\rho}_e$. When $\lambda \gg \Dlx$, on the other hand, the electrons cannot follow variations of the ion density on the grid scale. Such variations therefore appear as net charge, and the net-charge part directly damps them. Since each part is dissipative, each regime is controlled by its own term.
+
+The proofs below rely only on the form \eqref{eq:Q_mu} and require only the non-negativity $\mu_e \geq 0$. Consequently, $\mu_e$ may be evaluated explicitly by setting $\hat{\rho}^n_e := \mathrm{LM}(e^{\phi^n_i}, e^{\phi^n_{\ip}})$ in place of $\hat{\rho}_e$. We refer to the resulting scheme as the linearised variant. Compared to \eqref{eq:Q_dd}, it differs by the term $(\nu_e + \kappa)(\hat{\rho}^n_e - \hat{\rho}_e)(\partial_{\cE}\phi^{n+1})_e = \bigO((\nu_e + \kappa)\Dlt)$. This linearised variant is the one employed in our numerical experiments.
+
+\subsection{Energy Stability}
+\label{subsec:energy_stability_dd}
+The objective of this section is to establish the energy stability of the scheme with the density-dissipation term \eqref{eq:Q_dd}. Because the potential-energy stability result in Lemma~\ref{lem:pot_id} is independent of the choice of the mass flux, it remains valid. On the other hand, the kinetic-energy balance is affected by the choice of $Q$ and therefore requires additional stability constraints. We show that, analogous to Lemma~\ref{lem:kin_id}, a kinetic-energy balance can be derived provided that an appropriate outflow condition is enforced.
+
+In Theorem~\ref{thm:fo_fully_energy}, the sign definiteness of the term $(\partial_{\cE}\phi^{n+1}, Q)$ is a key ingredient in the stability analysis. We now prove that the sign definiteness is still preserved under the modified dissipation choice \eqref{eq:Q_dd}, or equivalently \eqref{eq:Q_mu}.
+
+\begin{lemma}
+    \label{lem:dissipation_id}
+    Let $Q$ be given by \eqref{eq:Q_mu} with $\mu_e \geq 0$ and $\kappa \geq 0$ constant, and let the Poisson equation \eqref{eq:fo_poisson} hold. Then
+    \begin{equation}
+        \label{eq:dissipation_id}
+        (\partial_{\cE}\phi^{n+1}, Q)_{\cE} = \Dlx \sum_e \mu_e \bigl((\partial_{\cE}\phi^{n+1})_e\bigr)^2 + \kappa \lambda^2 \norm{\Delta_{\cM}\phi^{n+1}}^2_{\cM},
+    \end{equation}
+    and $\kappa \lambda^2 \norm{\Delta_{\cM}\phi^{n+1}}^2_{\cM} = \kappa \lambda^{-2} \norm{\rho^{n+1} - e^{\phi^{n+1}}}^2_{\cM}$.
+\end{lemma}
+\begin{proof}
+    The $\mu$-part gives the first term directly. To get the second term, we use Proposition~\ref{prop:properties_discrete_op}(ii) with $p = \phi^{n+1}$ and $q = \Delta_{\cM}\phi^{n+1}$ so that
+    \begin{equation*}
+        \Dlx \sum_e (\partial_{\cE}\phi^{n+1})_e (\partial_{\cE}\Delta_{\cM}\phi^{n+1})_e = -\sum_i \Dlx \bigl((\Delta_{\cM}\phi^{n+1})_i\bigr)^2.
+    \end{equation*}
+    Hence, the contribution of the second term in \eqref{eq:Q_mu} is $\kappa \lambda^2 \norm{\Delta_{\cM}\phi^{n+1}}^2_{\cM}$. This final claim is proved by invoking the Poisson equation \eqref{eq:fo_poisson}.
+\end{proof}
+
+For a given mass flux $F$, we define
+\begin{equation}
+    \label{eq:a_b}
+    a_{i,e} := \frac{\Dlt}{\Dlx} |F^-_{i,e}|, \quad b_i := \frac{\Dlt}{\Dlx} \sum_{e \in \cN(i)} F^+_{i,e},
+\end{equation}
+which represent, respectively, the mass entering the control volume $K_i$ through face $e$ and the mass exiting $K_i$ over one time step, using the outward-oriented convention \eqref{eq:outward-conven}. We then derive the stability condition needed to control the kinetic energy production.
+
+\begin{lemma}
+    \label{lem:outflow}
+    Let $F$ be any given mass flux in \eqref{eq:fo_mass}, $G$ the upwind flux \eqref{eq:mom_flux} and $S$ the source \eqref{eq:source}, and suppose that for some $\theta \in (0,1)$
+    \begin{equation}
+        \tag{CFL$_\theta$}
+        \label{eq:cond_CFLt}
+        b_i \leq \theta \rho^n_i \quad \text{at every cell.}
+    \end{equation}
+    Then
+    \begin{equation}
+        \label{eq:kin_bound}
+        \frac12 \sum_i \Dlx\, \rho^{n+1}_i (u^{n+1}_i - u^n_i)^2 \leq \frac{\Dlt}{2} \sum_e |F_e| (\delta u^n_e)^2 + \frac{\Dlt^2 \Dlx}{2(1-\theta)} \sum_e \frac{(\bar{\rho}^n_e)^2}{\check{\rho}^n_e} \bigl((\partial_{\cE}\phi^{n+1})_e\bigr)^2.
+    \end{equation}
+\end{lemma}
+\begin{proof}
+    In terms of $a_{i,e}$ and $b_i$, the mass update \eqref{eq:fo_mass} and the velocity update \eqref{eq:vel_update} can be rewritten as
+    \begin{equation*}
+        \rho^{n+1}_i = (\rho^n_i - b_i) + \sum_{e \in \cN(i)} a_{i,e}, \qquad \rho^{n+1}_i (u^{n+1}_i - u^n_i) = \Dlt S^{n+1}_i + \sum_{e \in \cN(i)} a_{i,e} (u^n_{\mathrm{nb}(i,e)} - u^n_i).
+    \end{equation*}
+    The first relation shows that the weights $\rho^n_i - b_i > 0$ and $a_{i,e}$ sum exactly to $\rho^{n+1}_i$, and the Cauchy--Schwarz inequality with these weights in the second relation then gives
+    \begin{align*}
+        \rho^{n+1}_i (u^{n+1}_i - u^n_i)^2 &= \frac{\bigl(\Dlt S^{n+1}_i + \sum_e a_{i,e} (u^n_{\mathrm{nb}} - u^n_i)\bigr)^2}{\rho^{n+1}_i} \\
+        &\leq \frac{\Dlt^2 (S^{n+1}_i)^2}{\rho^n_i - b_i} + \sum_{e \in \cN(i)} a_{i,e} (u^n_{\mathrm{nb}} - u^n_i)^2.
+    \end{align*}
+    We multiply the above by $\Dlx/2$ and sum over $i$. An edge with $F_e \neq 0$ is an inflow edge for exactly one of its two adjacent cells, with $a_{i,e} = \frac{\Dlt}{\Dlx} |F_e|$, so that the second term on the right-hand side sums to $\frac{\Dlt}{2} \sum_e |F_e| (\delta u^n_e)^2$. In the first term, $\rho^n_i - b_i \geq (1-\theta) \rho^n_i$, and doing a regrouping analogous to \eqref{eq:source_bound} in Theorem~\ref{thm:fo_fully_energy} with $\rho^n$ in place of $\rho^{n+1}$, gives the required bound \eqref{eq:kin_bound}.
+\end{proof}
+
+\begin{remark}
+    The stability condition of Theorem~\ref{thm:fo_fully_energy} constrains $|F_e|$ at both interfaces. The weighted Cauchy--Schwarz argument above is sharper: it compares the source term with the mass $\rho^n_i - b_i$ remaining in the cell, and the convective contribution with the mass entering it. Since it also keeps the full upwind term, only an outflow condition is needed. This matters for \eqref{eq:Q_dd}: at a local minimum of $\rho^{n+1}$, the density-diffusion flux is an inflow. It enters \eqref{eq:cond_CFL} but not \eqref{eq:cond_CFLt} which therefore avoids the collapse $\Dlt \to 0$ in nearly empty cells.
+\end{remark}
+
+Finally, we prove the energy stability.
+
+\begin{theorem}[First-order fully discrete energy stability with density dissipation]
+    \label{thm:fo_dd_energy}
+    Let $\rho^n > 0$, let \eqref{eq:fo_poisson} hold at level $n$, and let $(\rho^{n+1}, u^{n+1}, \phi^{n+1})$ solve \eqref{eq:fo_mass}--\eqref{eq:fo_poisson} with $F_e = \bar{\rho}^n_e \{u\}^n_e - Q_e$, where $Q$ is of the form \eqref{eq:Q_dd} with $\mu_e \geq 0$ and $\kappa \geq 0$ constant; this includes \eqref{eq:Q_mu} and the linearised variant. Suppose that the solution satisfies the stability condition \eqref{eq:cond_CFLt} for some $\theta \in (0,1)$ and that at every edge
+    \begin{equation}
+        \tag{H$_\theta$}
+        \label{eq:cond_Ht}
+        \mu_e \geq \frac{\Dlt}{2(1-\theta)}\, \frac{(\bar{\rho}^n_e)^2}{\check{\rho}^n_e}.
+    \end{equation}
+    Then $\rho^{n+1}_i \geq (1-\theta) \rho^n_i > 0$ for all $i$, and
+    \begin{equation}
+        \label{eq:energy_dd}
+        \mathcal{E}^{n+1}_h + \cR^{\textup{pot}} + \frac{\kappa \Dlt}{\lambda^2} \norm{\rho^{n+1} - e^{\phi^{n+1}}}^2_{\cM} + \Dlt \Dlx \sum_e \Bigl(\mu_e - \frac{\Dlt (\bar{\rho}^n_e)^2}{2(1-\theta) \check{\rho}^n_e}\Bigr) \bigl((\partial_{\cE}\phi^{n+1})_e\bigr)^2 \leq \mathcal{E}^n_h,
+    \end{equation}
+    with $\cR^{\textup{pot}} \geq 0$ as in \eqref{eq:Rpot}. In particular $\mathcal{E}^{n+1}_h \leq \mathcal{E}^n_h$.
+\end{theorem}
+\begin{proof}
+    The positivity of $\rho$ is immediate. Using \eqref{eq:fo_mass}, we obtain $\rho^{n+1}_i = \rho^n_i - b_i + \sum_e a_{i,e} \geq \rho^n_i - b_i \geq (1-\theta) \rho^n_i > 0$.
+
+    Next, we combine the potential and kinetic energy identities. Proceeding as in the derivation of \eqref{eq:energy_pre} gives
+    \begin{equation}
+        \label{eq:energy_dd_pre}
+        \mathcal{E}^{n+1}_h - \mathcal{E}^n_h + \cR^{\textup{pot}} + \frac{\Dlt}{2} \sum_e |F_e| (\delta u^n_e)^2 + \Dlt (\partial_{\cE}\phi^{n+1}, Q)_{\cE} = \frac12 \sum_i \Dlx\, \rho^{n+1}_i (u^{n+1}_i - u^n_i)^2.
+    \end{equation}
+    Inserting the dissipation identity \eqref{eq:dissipation_id} on the left and the bound \eqref{eq:kin_bound} on the right yields the required inequality \eqref{eq:energy_dd}.
+\end{proof}
+
+Although \eqref{eq:cond_CFLt} is implicit, it yields an explicit choice of $\mu_e$, just as \eqref{eq:cond_CFL} does for $\eta$ in Section~\ref{sec:fo_fully_discrete}.
+
+\begin{corollary}[Explicit hypotheses]
+    \label{cor:explicit_dd}
+    Assume \eqref{eq:cond_CFLt}.
+    \begin{enumerate}[label=(\roman*), topsep=0pt]
+        \item The choice $\eta_e = \frac{(\bar{\rho}^n_e)^2}{2(1-\theta) \check{\rho}^n_e}$ satisfies \eqref{eq:cond_Ht} for all $\nu_e, \kappa \geq 0$. It is explicit, and no bound on $\rho^{n+1}/\rho^n$ is needed a priori.
+        \item In the linearised variant, \eqref{eq:cond_Ht} also holds with $\eta_e = \Bigl[\frac{(\bar{\rho}^n_e)^2}{2(1-\theta) \check{\rho}^n_e} - \frac{\kappa}{\Dlt} \hat{\rho}^n_e\Bigr]^+$: the density dissipation takes over the role of the potential dissipation wherever the electron density is sufficiently large.
+        \item For $\nu = \kappa = 0$, Theorem~\ref{thm:fo_dd_energy} recovers Theorem~\ref{thm:fo_fully_energy} under weaker hypotheses: since $b_i \leq \frac{\Dlt}{\Dlx} (|F_{\iph}| + |F_{\imh}|)$, \eqref{eq:cond_CFL} implies \eqref{eq:cond_CFLt} with $\theta = \frac15$, and \eqref{eq:eta_explicit} is twice what \eqref{eq:cond_Ht} then requires.
+    \end{enumerate}
+\end{corollary}
+
+Adding \eqref{eq:energy_dd} over all $n$ yields the following estimate for the total charge.
+
+\begin{corollary}[Control of the net charge]
+    \label{cor:net_charge}
+    Assume the assumptions of Theorem~\ref{thm:fo_dd_energy} are satisfied at each time step, with $\kappa = \kappa_n$ at step $n$. Then
+    \begin{equation*}
+        \sum_n \Dlt\, \kappa_n \norm{\rho^{n+1} - e^{\phi^{n+1}}}^2_{\cM} \leq \lambda^2 (\mathcal{E}^0_h + |\Omega|).
+    \end{equation*}
+\end{corollary}
+
+This estimate is crucial for preserving the AP character of the scheme: when $\lambda \to 0$, one obtains $e^{\phi} \to \rho$.
+
+A disadvantage of implicit dissipation is that the mass update and the Poisson equation are coupled and must be solved together. In what follows, we show that it is possible to circumvent this by taking an explicit density dissipation. If the density jump in the dissipation \eqref{eq:Q_dd} is taken explicitly, the proof of Lemma~\ref{lem:dissipation_id} does not go through, because the Poisson equation ties $\rho^n$ to $\phi^n$ and not to $\phi^{n+1}$. Energy stability can now be restored under an additional parabolic restriction.
+
+\subsection{An Explicit Density Dissipation}
+\label{subsec:explicit_dd}
+\begin{proposition}
+    \label{prop:explicit_dd}
+    Let $Q_e = \eta_e \Dlt (\partial_{\cE}\phi^{n+1})_e + \kappa (\partial_{\cE}\rho^n)_e$ with $\kappa \geq 0$ constant, let \eqref{eq:fo_poisson} hold at levels $n$ and $n+1$, and let $\hat{\rho}^n_e := \mathrm{LM}(e^{\phi^n_i}, e^{\phi^n_{\ip}})$. Suppose that \eqref{eq:cond_CFLt} holds, \eqref{eq:cond_Ht} holds with $\mu_e := \eta_e \Dlt + \frac12 \kappa \hat{\rho}^n_e$, and that
+    \begin{equation}
+        \tag{P}
+        \label{eq:cond_P}
+        \frac{2\kappa \Dlt}{\Dlx^2} \bigl(\hat{\rho}^n_{\imh} + \hat{\rho}^n_{\iph}\bigr) \leq \min\bigl(e^{\phi^n_i}, e^{\phi^{n+1}_i}\bigr) \quad \text{at every cell,} \qquad \frac{4\kappa \Dlt}{\Dlx^2} \leq 1.
+    \end{equation}
+    Then $\mathcal{E}^{n+1}_h \leq \mathcal{E}^n_h$.
+\end{proposition}
+\begin{proof}
+    Put $h := \phi^{n+1} - \phi^n$. Using the Poisson equation \eqref{eq:fo_poisson} at level $n$, the logarithmic mean \eqref{eq:log_mean} and Proposition~\ref{prop:properties_discrete_op}(ii) gives the identity
+    \begin{equation*}
+        (\partial_{\cE}\phi^{n+1}, \kappa \partial_{\cE}\rho^n)_{\cE} = \kappa \Dlx \sum_e \hat{\rho}^n_e (\partial_{\cE}\phi^n)_e (\partial_{\cE}\phi^{n+1})_e + \kappa \lambda^2 (\Delta_{\cM}\phi^{n+1}, \Delta_{\cM}\phi^n)_{\cM}.
+    \end{equation*}
+    Using the relation $2ab = a^2 + b^2 - (a-b)^2$ and discarding the square terms at level $n$ leads to
+    \begin{equation}
+        \label{eq:explicit_dd_bound}
+        \begin{split}
+            \Dlt (\partial_{\cE}\phi^{n+1}, Q)_{\cE} &\geq \Dlt \Dlx \sum_e \mu_e \bigl((\partial_{\cE}\phi^{n+1})_e\bigr)^2 - \frac{\kappa \Dlt}{2} \Dlx \sum_e \hat{\rho}^n_e \bigl((\partial_{\cE} h)_e\bigr)^2 \\
+            &\quad - \frac{\kappa \Dlt \lambda^2}{2} \norm{\Delta_{\cM} h}^2_{\cM}.
+        \end{split}
+    \end{equation}
+    Noting that $\norm{\Delta_{\cM} h}^2_{\cM} \leq \frac{4}{\Dlx^2} \norm{\partial_{\cE} h}^2_{\cE}$, the second condition in \eqref{eq:cond_P} controls the final term by $\frac{\lambda^2}{2} \norm{\partial_{\cE} h}^2_{\cE}$, which is the field contribution to $\cR^{\textup{pot}}$. The inequality $(h_{\ip} - h_i)^2 \leq 2h_i^2 + 2h_{\ip}^2$ implies that the middle term is bounded above by $\frac{\kappa \Dlt}{\Dlx^2} \sum_i \Dlx\, (\hat{\rho}^n_{\imh} + \hat{\rho}^n_{\iph}) h_i^2$. Finally, since $e^h - h - 1 = \frac12 e^{\zeta} h^2 \geq \frac12 \min(1, e^h) h^2$ for some $\zeta \in (0, h)$, the first condition in \eqref{eq:cond_P} bounds this by $\sum_i \Dlx\, e^{\phi^n_i} (e^{h_i} - h_i - 1)$, i.e., the electron component of $\cR^{\textup{pot}}$. Hence, we obtain
+    \begin{equation*}
+        \cR^{\textup{pot}} + \Dlt (\partial_{\cE}\phi^{n+1}, Q)_{\cE} \geq \Dlt \Dlx \sum_e \mu_e \bigl((\partial_{\cE}\phi^{n+1})_e\bigr)^2,
+    \end{equation*}
+    and the required stability bound then follows from \eqref{eq:kin_bound}, \eqref{eq:energy_dd_pre} and \eqref{eq:cond_Ht} as in Theorem~\ref{thm:fo_dd_energy}.
+\end{proof}
+
+We close this section with a brief discussion on the resolution of the implicit step, the choice of the parameter $\kappa$, and the quasineutral limit $\lambda \to 0$.
+
+Let $\rho^* := \rho^n - \Dlt\, \divm (\bar{\rho}^n \{u^n\})$. Eliminating $\rho^{n+1}$ from \eqref{eq:fo_mass} and \eqref{eq:fo_poisson} yields an equation for $\phi = \phi^{n+1}$. Invoking the dissipation relation \eqref{eq:Q_dd} with $\nu = 0$, we obtain the nonlinear equation
+\begin{equation*}
+    (I - \kappa \Dlt \Delta_{\cM}) (e^{\phi} - \lambda^2 \Delta_{\cM}\phi) - \Dlt^2\, \divm (\eta\, \partial_{\cE}\phi) = \rho^*,
+\end{equation*}
+for which the Jacobian operator is non-symmetric. If we consider instead the linearised formulation, the resulting equation is
+\begin{equation}
+    \label{eq:elliptic}
+    e^{\phi} - \lambda^2 \Delta_{\cM}\phi - \Dlt\, \divm (\mu\, \partial_{\cE}\phi) + \kappa \lambda^2 \Dlt\, \Delta^2_{\cM}\phi = \rho^*, \quad \mu_e = \eta_e \Dlt + (\nu_e + \kappa) \hat{\rho}^n_e,
+\end{equation}
+which can be viewed as the Euler--Lagrange condition associated with
+\begin{align*}
+    \cJ(\phi) &:= \sum_i \Dlx\, e^{\phi_i} + \frac{\lambda^2}{2} \norm{\partial_{\cE}\phi}^2_{\cE} + \frac{\Dlt}{2} \Dlx \sum_e \mu_e \bigl((\partial_{\cE}\phi)_e\bigr)^2 \\
+    &\quad + \frac{\kappa \lambda^2 \Dlt}{2} \norm{\Delta_{\cM}\phi}^2_{\cM} - (\rho^*, \phi)_{\cM}.
+\end{align*}
+The functional $\cJ$ is strictly convex, and it is easy to see that it is coercive. Hence, \eqref{eq:elliptic} admits a unique solution, and consequently the implicit step is uniquely solvable.
+
+The time step is selected as in \eqref{eq:alpha_bound}, but from the outflow. Let
+\begin{equation*}
+    \tilde{F}_e := \bar{\rho}^n_e \{u^n\}_e - \nu_e (\partial_{\cE} e^{\phi^n})_e - \kappa (\partial_{\cE}\rho^n)_e
+\end{equation*}
+denote the mass flux without its $\eta$-term, with the implicit quantities evaluated at $t^n$, and let $\tilde{F}^+_{i,e}$ be the positive part of the corresponding outward flux, cf.\ \eqref{eq:outward-conven}. Since $F^+_{i,e} \leq \tilde{F}^+_{i,e} + \eta_e \Dlt\, |(\partial_{\cE}\phi)_e|$, writing $\alpha = \Dlt/\Dlx$, the condition \eqref{eq:cond_CFLt} is enforced through $C_i \alpha^2 + A_i \alpha \leq \theta \rho^n_i$ with
+\begin{equation*}
+    A_i = \sum_{e \in \cN(i)} \tilde{F}^+_{i,e}, \quad C_i = \Dlx \sum_{e \in \cN(i)} \eta_e\, |(\partial_{\cE}\phi^n)_e|,
+\end{equation*}
+whose positive root gives
+\begin{equation*}
+    \alpha \leq \frac{2\theta \rho^n_i}{A_i + \sqrt{A_i^2 + 4\theta C_i \rho^n_i}}.
+\end{equation*}
+
+To determine an appropriate value of $\kappa$, we perform the linearisation as in Section~\ref{subsec:grid_oscillations}. The contribution of the term $\kappa (\partial_{\cE}\rho^{n+1})_e$ in \eqref{eq:Q_dd} increases $D_\vartheta$ by $4 s \kappa \Dlt/\Dlx^2$. Using the identity $\sin^2\vartheta = 4s(1-s)$, one obtains the sufficient condition
+\begin{equation*}
+    (1 + 4 s \kappa \Dlt/\Dlx^2)^2 \geq 1 + \xi^2 \sin^2\vartheta
+\end{equation*}
+for all $\vartheta$, provided that $2\kappa \Dlt/\Dlx^2 \geq \xi^2$. Equivalently, this requirement can be written as
+\begin{equation}
+    \label{eq:kappa_cond}
+    \kappa \geq \tfrac12 u_0^2 \Dlt,
+\end{equation}
+in which case the density component of the amplification matrix is bounded by unity. We therefore adopt
+\begin{equation}
+    \label{eq:kappa_choice}
+    \kappa^n = \frac{\Dlx}{2} \max_i |u^n_i|,
+\end{equation}
+which is constant in space and updated at every step. It satisfies the condition \eqref{eq:kappa_cond} whenever $\max_i |u^n_i|\, \Dlt/\Dlx \leq 1$.
+
+\begin{remark}
+    \label{rem:qn_limit}
+    The nonlinear problem \eqref{eq:elliptic} remains uniquely solvable even as $\lambda \to 0$. The limit scheme is a consistent first-order discretisation of the isothermal Euler system, with Rusanov-type density diffusion added. The stability conditions \eqref{eq:cond_CFLt} and \eqref{eq:cond_Ht} do not degenerate as $\lambda \to 0$ as neither involves $\lambda$.
+\end{remark}
+
+\section{The Second-order Scheme}
+\label{sec:second_order_scheme}
+This section develops a second-order extension of the first-order finite-volume scheme introduced in Sections~\ref{sec:fo_semi_discrete}--\ref{sec:density_dissipation}. The mass flux is defined by \eqref{eq:mass_flux}, the momentum flux is upwinded according to the sign of the mass flux, and the source term is given by \eqref{eq:source}. Relative to the first-order formulation, three modifications are introduced: (i) the interface density and the upwinded velocity are evaluated from reconstructed edge states; (ii) the coefficient associated with the density dissipation is scaled as $\bigO(\Dlx^2)$; and (iii) temporal discretisation is performed using a second-order IMEX Runge--Kutta method.
+
+\subsection{Reconstruction and Numerical Fluxes}
+\label{subsec:so_recon}
+To achieve second-order spatial accuracy, we apply a piecewise linear reconstruction on the primitive variables $(\rho, u)$. For a generic variable $w$, the limited slope in cell $K_i$ is computed from the two neighbouring one-sided differences at the interface $e = \iph$ via the minmod limiter:
+\begin{equation}
+    \label{eq:so_slope}
+    \sigma_i = \operatorname{minmod}\Bigl(\frac{w_i - w_{\im}}{\Dlx}, \frac{w_{\ip} - w_i}{\Dlx}\Bigr),
+\end{equation}
+which yields the reconstructed left and right states at $e$,
+\begin{equation}
+    \label{eq:so_states}
+    w^-_e = w_i + \tfrac12 \Dlx\, \sigma_i, \qquad w^+_e = w_{\ip} - \tfrac12 \Dlx\, \sigma_{\ip}.
+\end{equation}
+Here, the minmod function is defined as
+\begin{equation*}
+    \operatorname{minmod}(a, b) =
+    \begin{cases}
+        \sign(a) \min(|a|, |b|), & ab > 0, \\
+        0, & \text{otherwise.}
+    \end{cases}
+\end{equation*}
+Setting $\sigma_i \equiv 0$ reduces the reconstruction to a first-order (piecewise constant) scheme. For convergence studies on smooth solutions, we instead employ the unlimited centred slope $\sigma_i = (w_{\ip} - w_{\im})/(2\Dlx)$.
+
+With the reconstructed states \eqref{eq:so_states}, the interface density and the numerical fluxes are defined by
+\begin{align}
+    \bar{\rho}_e &= \mathrm{LM}(\rho^-_e, \rho^+_e), \label{eq:so_rho} \\
+    F_e &= \bar{\rho}_e \{u\}_e - Q_e, \label{eq:so_F} \\
+    G_e &= u^-_e\, (F_e)^+ + u^+_e\, (F_e)^-, \label{eq:so_G}
+\end{align}
+and the source term $S_i$ is given by \eqref{eq:source} with $\bar{\rho}_e$ from \eqref{eq:so_rho}. The dissipation $Q_e$ is specified in Section~\ref{subsec:so_semi}. The velocity in the mass flux \eqref{eq:so_F} is the average $\{u\}_e$ of the cell values and not of the reconstructed states: Lemma~\ref{lem:source-pair} pairs the source term with $\bar{\rho}_e \{u\}_e$, and the energy balance requires the convective mass flux to be exactly this quantity.
+
+The next lemma replaces the identity \eqref{eq:upwind_identity} of the first-order scheme.
+
+\begin{lemma}
+    \label{lem:so_upwind}
+    Let the slopes of $u$ be given by \eqref{eq:so_slope}. Then, at every edge $e = \iph$,
+    \begin{equation}
+        \label{eq:so_upwind_identity}
+        G_e - \tfrac12 F_e (u_i + u_{\ip}) = -\tfrac12 |F_e|\, \beta_e\, \delta u_e, \qquad \beta_e \in [0,1].
+    \end{equation}
+\end{lemma}
+\begin{proof}
+    From \eqref{eq:so_states} and \eqref{eq:so_G},
+    \begin{equation*}
+        G_e - \tfrac12 F_e (u_i + u_{\ip}) = -\tfrac12 |F_e| \bigl(\delta u_e - \Dlx\, \sigma_j\bigr),
+    \end{equation*}
+    where $K_j$ denotes the upwind cell, i.e.\ $j = i$ if $F_e \geq 0$ and $j = i+1$ otherwise. The minmod function returns either zero or the one of the two differences adjacent to the cell $K_j$ that has the smaller modulus, and $\delta u_e$ is one of these two differences. Hence $\Dlx\, \sigma_j$ lies between $0$ and $\delta u_e$, which gives \eqref{eq:so_upwind_identity}.
+\end{proof}
+
+\subsection{Semi-discrete Scheme and Energy Dissipation}
+\label{subsec:so_semi}
+The semi-discrete second-order scheme is \eqref{eq:fo_semi} with the fluxes \eqref{eq:so_F}--\eqref{eq:so_G} and the source term \eqref{eq:source}.
+
+\begin{theorem}[Second-order semi-discrete energy dissipation]
+    \label{thm:so_semi_energy}
+    Let $(\rho, u, \phi)$ solve the semi-discrete second-order scheme with $\rho > 0$ and with the limited slopes \eqref{eq:so_slope}. Then
+    \begin{equation}
+        \label{eq:so_dissipation}
+        \frac{\dd \mathcal{E}_h}{\dd t} = -\frac12 \sum_e |F_e|\, \beta_e (\delta u_e)^2 - \Dlx \sum_e (\partial_{\cE}\phi)_e Q_e,
+    \end{equation}
+    with $\beta_e \in [0,1]$ as in Lemma~\ref{lem:so_upwind}. In particular, when $Q_e \equiv 0$, we get the unconditional stability:
+    \begin{equation*}
+        \frac{\dd \mathcal{E}_h}{\dd t} \leq 0.
+    \end{equation*}
+\end{theorem}
+\begin{proof}
+    We follow the proof of Theorem~\ref{thm:fo_semi_energy}. The potential energy balance holds for any mass flux, the kinetic energy balance for any momentum flux, and Lemma~\ref{lem:source-pair} for any interface density, provided the same $\bar{\rho}_e$ is used in the mass flux and in the source term. The only change is that \eqref{eq:upwind_identity} is replaced by \eqref{eq:so_upwind_identity}.
+\end{proof}
+
+In the subsequent step, we introduce a dissipation $Q_e$ into the mass flux within the semi-discrete formulation, although the underlying semi-discrete scheme does not require additional dissipation to ensure stability. The dissipation parameters are selected so as to preserve the scheme's spatial order of accuracy. Finally, we employ a second-order IMEX Runge--Kutta time-integration method to achieve second-order accuracy in time as well.
+
+\begin{corollary}
+    \label{cor:so_dissipation_Q}
+    Let $Q$ be of the form \eqref{eq:Q_mu}, i.e., $Q_e = \mu_e (\partial_{\cE}\phi)_e - \kappa \lambda^2 (\partial_{\cE}\Delta_{\cM}\phi)_e$ with $\mu_e \geq 0$ and $\kappa \geq 0$ constant. Then, under the assumptions of Theorem~\ref{thm:so_semi_energy},
+    \begin{equation}
+        \label{eq:so_dissipation_Q}
+        \frac{\dd \mathcal{E}_h}{\dd t} = -\frac12 \sum_e |F_e|\, \beta_e (\delta u_e)^2 - \Dlx \sum_e \mu_e \bigl((\partial_{\cE}\phi)_e\bigr)^2 - \kappa \lambda^2 \norm{\Delta_{\cM}\phi}^2_{\cM} \leq 0.
+    \end{equation}
+\end{corollary}
+\begin{proof}
+    The dissipation identity \eqref{eq:dissipation_id} of Lemma~\ref{lem:dissipation_id} uses only the discrete Poisson equation. Inserting it into \eqref{eq:so_dissipation} gives \eqref{eq:so_dissipation_Q}.
+\end{proof}
+
+We have shown in \eqref{eq:split} that the density dissipation $Q_e = \kappa (\partial_{\cE}\rho)_e$ is of the form \eqref{eq:Q_mu} with $\mu_e = \kappa\, \mathrm{LM}(e^{\phi_i}, e^{\phi_{\ip}})$. Hence, in the second-order scheme, we take
+\begin{equation}
+    \label{eq:so_Q}
+    Q_e = c_D\, \Dlx^2 (\partial_{\cE}\rho)_e, \quad c_D \geq 0.
+\end{equation}
+Thus, $\kappa = c_D \Dlx^2$ in place of the first-order choice \eqref{eq:kappa_choice} so that the mass flux is only perturbed by $\bigO(\Dlx^2)$. Next, we show that the semi-discrete scheme is second-order consistent.
+
+\begin{proposition}
+    \label{prop:so_consistency}
+    Assume that $\rho$, $u$, and $\phi$ are smooth functions with $\rho > 0$. Then the spatial discretisation operators of the semi-discrete second-order scheme, using unlimited central slopes and $Q$ defined by \eqref{eq:so_Q}, are consistent of second order.
+\end{proposition}
+\begin{proof}
+    By standard reconstruction accuracy for unlimited central slopes, the edge quantities $\bar{\rho}_e$, $\{u\}_e$, and $u^{\pm}_e$ approximate $\rho(x_e)$ and $u(x_e)$ with truncation errors of $\bigO(\Dlx^2)$, whose leading-order coefficients depend smoothly on $x_e$. Moreover, $Q_e$ is of the same order and admits an analogous smooth leading coefficient. Consequently, the numerical fluxes $F_e$ and $G_e$ approximate $(\rho u)(x_e)$ and $(\rho u^2)(x_e)$, respectively, with errors of $\bigO(\Dlx^2)$. It follows that $(\divm F)_i$ and $(\divm G)_i$ provide second-order accurate approximations of $\d_x (\rho u)(x_i)$ and $\d_x (\rho u^2)(x_i)$. Finally, Proposition~\ref{prop:properties_discrete_op}(iv) yields
+    \begin{equation*}
+        \bar{\rho}_e (\partial_{\cE}\phi)_e = (\rho\, \d_x \phi)(x_e) + \bigO(\Dlx^2),
+    \end{equation*}
+    and the arithmetic average of the two edge contributions in \eqref{eq:source} therefore constitutes a second-order approximation of $-\rho\, \d_x \phi$ at $x_i$.
+\end{proof}
+
+\subsection{Fully Discrete Scheme}
+\label{subsec:so_fully}
+The time discretisation uses the ARS(2,2,2) IMEX Runge--Kutta pair \cite{ARS1997Implicit}; see also Section~\ref{subsec:imex_rk}. With
+\begin{equation}
+    \label{eq:so_gamma}
+    \gamma = 1 - \tfrac{1}{\sqrt{2}}, \qquad \delta = 1 - \tfrac{1}{2\gamma} = -\tfrac{1}{\sqrt{2}},
+\end{equation}
+its explicit and implicit coefficients are
+\begin{equation}
+    \label{eq:so_tableau}
+    \tilde{A} = (\tilde{a}_{kj}) =
+    \begin{pmatrix}
+        0 & 0 & 0 \\
+        \gamma & 0 & 0 \\
+        \delta & 1-\delta & 0
+    \end{pmatrix}, \qquad
+    A = (a_{kj}) =
+    \begin{pmatrix}
+        0 & 0 & 0 \\
+        0 & \gamma & 0 \\
+        0 & 1-\gamma & \gamma
+    \end{pmatrix}, \qquad
+    c = (0, \gamma, 1).
+\end{equation}
+The pair is stiffly accurate, so that the third stage is the solution at $t^{n+1}$. We treat the momentum convection flux $G$ explicitly, and the mass flux $F$ and the source term $S$ implicitly. Let $q = \rho u$ denote the momentum. The first stage is $(\rho^{(1)}, q^{(1)}, \phi^{(1)}) = (\rho^n, q^n, \phi^n)$. Since $a_{k1} = 0$, the stages $k = 2, 3$ read
+\begin{equation}
+    \label{eq:so_stages}
+    \begin{aligned}
+        \rho^{(k)} &= \rho^n - \Dlt \sum_{j=2}^{k} a_{kj}\, \divm F^{(j)}, \\
+        q^{(k)} &= q^n - \Dlt \sum_{j<k} \tilde{a}_{kj}\, \divm G^{(j)} + \Dlt \sum_{j=2}^{k} a_{kj}\, S^{(j)}, \\
+        \rho^{(k)} &= e^{\phi^{(k)}} - \lambda^2 \Delta_{\cM}\phi^{(k)}.
+    \end{aligned}
+\end{equation}
+Each stage is solved as in Section~\ref{sec:fo_fully_discrete}. Only the terms with $j = k$ are unknown. We collect the known part of the momentum, and predict the density with the explicit weights:
+\begin{equation}
+    \label{eq:so_star}
+    q^{(k)}_* = q^n - \Dlt \sum_{j<k} \tilde{a}_{kj}\, \divm G^{(j)} + \Dlt \sum_{j=2}^{k-1} a_{kj}\, S^{(j)}, \qquad \rho^{(k)}_* = \rho^n - \Dlt \sum_{j<k} \tilde{a}_{kj}\, \divm F^{(j)}.
+\end{equation}
+All coefficients of the stage are evaluated at $(\rho^{(k)}_*, q^{(k)}_*)$: the interface density $\bar{\rho}^{(k)}$ by \eqref{eq:so_rho}, the velocity $u^{(k)}_* = q^{(k)}_* / \rho^{(k)}_*$, and the dissipation $Q^{(k)}$ by \eqref{eq:so_Q}. Since $q^{(k)} = q^{(k)}_* + \gamma \Dlt\, S^{(k)}$, inserting the momentum in the convective mass flux, with the force taken at the edge, gives
+\begin{equation}
+    \label{eq:so_Fk}
+    F^{(k)} = F^{(k)}_* - \gamma \Dlt\, \bar{\rho}^{(k)} \partial_{\cE}\phi^{(k)}, \qquad F^{(k)}_* := \bar{\rho}^{(k)} \{u^{(k)}_*\} - Q^{(k)}.
+\end{equation}
+The last term of $F^{(k)}$ is the potential dissipation of the first-order scheme with $\eta_e = \gamma \bar{\rho}_e$; see Remark~\ref{rem:Q_needed}. Using \eqref{eq:so_Fk} in the first equation of \eqref{eq:so_stages}, and the result in the third, gives the following problem for $\phi^{(k)}$:
+\begin{equation}
+    \label{eq:so_elliptic}
+    e^{\phi^{(k)}} - \divm \Bigl[\bigl(\lambda^2 + \gamma^2 \Dlt^2 \bar{\rho}^{(k)}\bigr) \partial_{\cE}\phi^{(k)}\Bigr] = \rho^n - \Dlt \sum_{j=2}^{k-1} a_{kj}\, \divm F^{(j)} - \gamma \Dlt\, \divm F^{(k)}_*.
+\end{equation}
+Once $\phi^{(k)}$ is known, $F^{(k)}$ follows from \eqref{eq:so_Fk}, and $S^{(k)}$ is the source term \eqref{eq:source} with $\bar{\rho}^{(k)}$ and $\phi^{(k)}$. The convection flux $G^{(2)}$ is computed from \eqref{eq:so_G} with the mass flux $F^{(2)}$ and the velocity $(q^{(2)}_* + \gamma \Dlt\, S^{(1)}) / \rho^{(2)}_*$. At the first stage, $F^{(1)}$, $S^{(1)}$ and $G^{(1)}$ are given by the same formulas with $(\rho^{(1)}_*, q^{(1)}_*) = (\rho^n, q^n)$, and $G^{(1)}$ uses the velocity $u^n$. The new solution is
+\begin{equation}
+    \label{eq:so_update}
+    \rho^{n+1} = \rho^{(3)}, \qquad q^{n+1} = q^{(3)}_* + \gamma \Dlt\, S^{(3)}, \qquad \phi^{n+1} = \phi^{(3)},
+\end{equation}
+so that $\rho^{n+1}$ and $\phi^{n+1}$ satisfy the Poisson equation.
+
+The problem \eqref{eq:so_elliptic} has the structure of \eqref{eq:elliptic} with $\kappa = 0$. By the same convexity argument, it is uniquely solvable for every $\Dlt > 0$ and uniformly in $\lambda$. It is solved by Newton's method; the Jacobian is symmetric and strictly diagonally dominant.
+
+The time step is the minimum of two bounds. The first one is the positivity bound \eqref{eq:alpha_bound}, used with $\eta_e = \gamma \bar{\rho}_e$. Since the coefficient of $\alpha^2$ in the quadratic behind \eqref{eq:alpha_bound} is $\bigO(\Dlx)$ for smooth $\phi$, this bound alone allows $\Dlt \propto \sqrt{\Dlx}$ for a flow close to rest, which is too large for second-order accuracy in $\Dlx$. The second bound is therefore linear in $\Dlx$:
+\begin{equation}
+    \label{eq:so_cfl}
+    \max_i \biggl(|u_i| + \gamma\, \frac{\max\bigl(|(\delta\phi)_{\imh}|, |(\delta\phi)_{\iph}|\bigr)}{\Dlx}\biggr) \frac{\Dlt}{\Dlx} \leq \mathrm{CFL}.
+\end{equation}
+
+\begin{remark}
+    \label{rem:so_no_fully_discrete_energy}
+    We do not claim energy stability for the fully discrete second-order scheme. The proofs of Theorems~\ref{thm:fo_fully_energy} and~\ref{thm:fo_dd_energy} absorb the kinetic energy produced by the time step with the help of a lower bound of order one on $\eta_e / \bar{\rho}_e$, whereas the IMEX stages fix this ratio to $\gamma$. In the numerical experiments, the discrete energy is nevertheless observed to decrease.
+    % TODO: the paper says "experiments of Section 5"; add a \ref once the numerical results chapter exists.
+\end{remark}
