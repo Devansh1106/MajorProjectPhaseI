@@ -31,7 +31,7 @@ FODD and the SODD scheme, respectively. We observe that the error curves for $\l
   \label{fig:smooth-conv-fopd}
 \end{figure}
 
-\begin{figure}[htbp]
+\begin{figure}[!htb]
   \centering
   \includegraphics[width=\textwidth]{Figures/Smooth_Problem/smooth_convergence_dissipation.png}
   \caption{Smooth problem, FODD scheme, $T = 1$: $L^1$ errors in $\rho$, $u$ and $\phi$ against the number of
@@ -39,7 +39,7 @@ FODD and the SODD scheme, respectively. We observe that the error curves for $\l
   \label{fig:smooth-conv-fodd}
 \end{figure}
 
-\begin{figure}[htbp]
+\begin{figure}[!htb]
   \centering
   \includegraphics[width=\textwidth]{Figures/Smooth_Problem/smooth_convergence_second.png}
   \caption{Smooth problem, SODD scheme without limiter, $T = 1$: $L^1$ errors in $\rho$, $u$ and $\phi$
@@ -47,14 +47,14 @@ FODD and the SODD scheme, respectively. We observe that the error curves for $\l
   \label{fig:smooth-conv-sodd}
 \end{figure}
 
-Table~\ref{tab:smooth-ap} reports three quantities for the FOPD, FODD and SODD schemes on the mesh with $N = 200$ cells, for $\lambda = 1, 10^{-1}, \dots, 10^{-6}$: the quasineutral residual $\lVert e^{\phi} - \rho \rVert_{\infty}$ at $T = 1$, the maximum of total number of Newton iterations per time step, and the change $E(T) - E(0)$ of the discrete energy. The number of Newton iterations of a time step is the sum over all elliptic solves performed in that step. The solve for the initial potential is not included.
+Table~\ref{tab:smooth-ap} reports three quantities for the FOPD, FODD and SODD schemes on the mesh with $N = 200$ cells, for $\lambda = 1, 10^{-1}, \dots, 10^{-6}$: the quasineutral residual $\lVert e^{\phi} - \rho \rVert_{\infty}$ at $T = 1$, the maximum of total number of Newton iterations per time step, and the change $\cE(T) - \cE(0)$ of the discrete energy. The number of Newton iterations of a time step is the sum over all elliptic solves performed in that step. The solve for the initial potential is not included.
 From $\lambda = 10^{-2}$ on, the residual decreases by a factor of $100$ for every decade of $\lambda$ in all three
 schemes. It therefore behaves like $\mathcal{O}(\lambda^2)$, and the numerical solution approaches the quasineutral
 relation $e^{\phi} = \rho$ as $\lambda \to 0$. The first-order schemes solve one elliptic problem per time step and
 need at most three Newton iterations per step. The SODD scheme solves two elliptic problems per time step and needs at
 most six iterations per time step, i.e.\ three per solve. For $\lambda \le 10^{-1}$ these counts do not change with
 $\lambda$, so the cost of the elliptic solves does not grow in the quasineutral regime. The FODD scheme dissipates the
-most energy ($E(T) - E(0) \approx -8.0 \times 10^{-3}$ for small $\lambda$) and the SODD scheme the least
+most energy ($\cE(T) - \cE(0) \approx -8.0 \times 10^{-3}$ for small $\lambda$) and the SODD scheme the least
 ($\approx -8.4 \times 10^{-4}$).
 
 \begin{table}[htbp]
@@ -65,9 +65,9 @@ most energy ($E(T) - E(0) \approx -8.0 \times 10^{-3}$ for small $\lambda$) and 
     \toprule
     & \multicolumn{3}{c}{FOPD} & \multicolumn{3}{c}{FODD} & \multicolumn{3}{c}{SODD} \\
     \cmidrule(lr){2-4} \cmidrule(lr){5-7} \cmidrule(lr){8-10}
-    $\lambda$ & $\lVert e^{\phi} - \rho \rVert_{\infty}$ & iter & $\Delta E$
-              & $\lVert e^{\phi} - \rho \rVert_{\infty}$ & iter & $\Delta E$
-              & $\lVert e^{\phi} - \rho \rVert_{\infty}$ & iter & $\Delta E$ \\
+    $\lambda$ & $\lVert e^{\phi} - \rho \rVert_{\infty}$ & iter & $\Delta \cE$
+              & $\lVert e^{\phi} - \rho \rVert_{\infty}$ & iter & $\Delta \cE$
+              & $\lVert e^{\phi} - \rho \rVert_{\infty}$ & iter & $\Delta \cE$ \\
     \midrule
     $1$       & 1.19e-01 & 2 & -4.78e-04 & 1.10e-01 & 3 & -1.54e-03 & 1.11e-01 & 4 & -2.84e-04 \\
     $10^{-1}$ & 6.61e-03 & 3 & -3.11e-03 & 4.68e-03 & 3 & -7.47e-03 & 7.37e-03 & 6 & -7.85e-04 \\
@@ -81,7 +81,7 @@ most energy ($E(T) - E(0) \approx -8.0 \times 10^{-3}$ for small $\lambda$) and 
   \caption{Smooth problem, $N = 200$, $T = 1$: residual $\lVert e^{\phi} - \rho \rVert_{\infty}$ at $T$,
   maximum over the time steps of the number of Newton iterations per step, summed over the elliptic solves of the
   step (iter), and energy change
-  $\Delta E = E(T) - E(0)$.}
+  $\Delta \cE = \cE(T) - \cE(0)$.}
   \label{tab:smooth-ap}
 \end{table}
 
@@ -172,14 +172,14 @@ and the phase lag seen in Figs.~\ref{fig:soliton-N400} and~\ref{fig:soliton-N200
   \label{tab:soliton-conv}
 \end{table}
 
-Fig.~\ref{fig:soliton-energy} shows the relative change $(E(0) - E(t))/E(0)$ of the discrete energy for $N = 2000$, where $E(0) \approx -47.5$. The energy of the exact solution, evaluated on the same mesh, stays constant up to machine epsilon. For all three schemes the discrete energy decreased at every time step. At $t = 2t_L$ the relative change is $-0.89\%$ for FOPD, $-1.81\%$ for FODD and $-0.093\%$ for SODD. The FODD scheme
+Fig.~\ref{fig:soliton-energy} shows the relative change $(\cE(0) - \cE(t))/\cE(0)$ of the discrete energy for $N = 2000$, where $\cE(0) \approx -47.5$. The energy of the exact solution, evaluated on the same mesh, stays constant up to machine epsilon. For all three schemes the discrete energy decreased at every time step. At $t = 2t_L$ the relative change is $-0.89\%$ for FOPD, $-1.81\%$ for FODD and $-0.093\%$ for SODD. The FODD scheme
 dissipates the most energy and loses the most amplitude, and the SODD scheme dissipates about ten times less energy
 than FOPD.
 
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=0.55\textwidth]{Figures/Soliton/soliton_energy_N2000.png}
-  \caption{Ion-acoustic soliton, $N = 2000$: relative change $(E(0) - E(t))/E(0)$ of the discrete
+  \caption{Ion-acoustic soliton, $N = 2000$: relative change $(\cE(0) - \cE(t))/\cE(0)$ of the discrete
   energy for $0 \le t \le 2t_L$, computed with the FOPD, the FODD and the SODD (minmod) scheme, together with the
   energy of the exact solution.}
   \label{fig:soliton-energy}
@@ -218,11 +218,11 @@ the two streams first meet.
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.48\textwidth]{Figures/Riemann_2/riemann2_lambda1e-4_N200_rho.png}\hfill
-  \includegraphics[width=0.48\textwidth]{Figures/Riemann_2/riemann2_lambda1e-4_N200_u.png}\\[1ex]
-  \includegraphics[width=0.48\textwidth]{Figures/Riemann_2/riemann2_lambda1e-4_N200_phi.png}
-  \caption{Riemann problem (1D shock tube), $\lambda = 10^{-4}$, $N = 200$, $T = 0.2$: density $\rho$ (top left),
-  velocity $u$ (top right) and potential $\phi$ (bottom) computed with the FOPD, the FODD and the SODD (minmod) scheme,
+  \includegraphics[width=0.32\textwidth]{Figures/Riemann_2/riemann2_lambda1e-4_N200_rho.png}\hfill
+  \includegraphics[width=0.32\textwidth]{Figures/Riemann_2/riemann2_lambda1e-4_N200_u.png}\hfill
+  \includegraphics[width=0.32\textwidth]{Figures/Riemann_2/riemann2_lambda1e-4_N200_phi.png}
+  \caption{Riemann problem (1D shock tube), $\lambda = 10^{-4}$, $N = 200$, $T = 0.2$: density $\rho$ (left),
+  velocity $u$ (middle) and potential $\phi$ (right) computed with the FOPD, the FODD and the SODD (minmod) scheme,
   together with the exact solution of the ICE model. The insets show the region near the right shock.}
   \label{fig:riemann2-lam4}
 \end{figure}
@@ -232,7 +232,7 @@ the two streams first meet.
 
 In this test case we consider a smooth solution of the quasineutral limit. The aim is to check that the schemes
 approach the quasineutral relation $e^{\phi} = \rho$ as $\lambda \to 0$, and to measure their order of accuracy for
-small $\lambda$ against an exact solution. The setup follows \textbf{[CITATION NEEDED]}. As $\lambda \to 0$, the EPB system reduces to the isothermal compressible
+small $\lambda$ against an exact solution. As $\lambda \to 0$, the EPB system reduces to the isothermal compressible
 Euler (ICE) model, in which the pressure is $\rho$ and the sound speed is $1$. We take initial data on which the
 Riemann invariant $u - \log \rho$ vanishes,
 \begin{equation}
@@ -272,7 +272,7 @@ For the grid convergence study we take $\lambda = 10^{-4}$, so that the differen
 ICE solution is much smaller than the discretisation error. The $L^1$ errors in $\rho$ and $u$ at $T = 0.3$ with respect to the exact solution are given in Table~\ref{tab:simplewave-conv} for
 $N = 100, 200, \dots, 1600$.
 
-\begin{table}[htbp]
+\begin{table}[!htb]
   \centering
   \begin{tabular}{c cc cc}
     \toprule
@@ -331,11 +331,11 @@ solution.
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.48\textwidth]{Figures/Seven_Branch/sevenbranch_lambda1_N1000_rho.png}\hfill
-  \includegraphics[width=0.48\textwidth]{Figures/Seven_Branch/sevenbranch_lambda1_N1000_u.png}\\[1ex]
-  \includegraphics[width=0.48\textwidth]{Figures/Seven_Branch/sevenbranch_lambda1_N1000_phi.png}
-  \caption{Seven-branch test case, $\lambda = 1$, $N = 1000$, $T = 1$: density $\rho$ (top left; the axis is cut at
-  $0.4$), velocity $u$ (top right) and potential $\phi$ (bottom) computed with the FODD and the SODD (minmod) scheme,
+  \includegraphics[width=0.32\textwidth]{Figures/Seven_Branch/sevenbranch_lambda1_N1000_rho.png}\hfill
+  \includegraphics[width=0.32\textwidth]{Figures/Seven_Branch/sevenbranch_lambda1_N1000_u.png}\hfill
+  \includegraphics[width=0.32\textwidth]{Figures/Seven_Branch/sevenbranch_lambda1_N1000_phi.png}
+  \caption{Seven-branch test case, $\lambda = 1$, $N = 1000$, $T = 1$: density $\rho$ (left; the axis is cut at
+  $0.4$), velocity $u$ (middle) and potential $\phi$ (right) computed with the FODD and the SODD (minmod) scheme,
   together with the initial data.}
   \label{fig:sevenbranch-lam1}
 \end{figure}
@@ -346,11 +346,11 @@ The three schemes give almost the same solution.
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.48\textwidth]{Figures/Seven_Branch/sevenbranch_lambda1e-2_N400_rho.png}\hfill
-  \includegraphics[width=0.48\textwidth]{Figures/Seven_Branch/sevenbranch_lambda1e-2_N400_u.png}\\[1ex]
-  \includegraphics[width=0.48\textwidth]{Figures/Seven_Branch/sevenbranch_lambda1e-2_N400_phi.png}
-  \caption{Seven-branch test case, $\lambda = 10^{-2}$, $N = 400$, $T = 1$: density $\rho$ (top left), velocity $u$
-  (top right) and potential $\phi$ (bottom) computed with the FOPD, the FODD and the SODD (minmod) scheme, together
+  \includegraphics[width=0.32\textwidth]{Figures/Seven_Branch/sevenbranch_lambda1e-2_N400_rho.png}\hfill
+  \includegraphics[width=0.32\textwidth]{Figures/Seven_Branch/sevenbranch_lambda1e-2_N400_u.png}\hfill
+  \includegraphics[width=0.32\textwidth]{Figures/Seven_Branch/sevenbranch_lambda1e-2_N400_phi.png}
+  \caption{Seven-branch test case, $\lambda = 10^{-2}$, $N = 400$, $T = 1$: density $\rho$ (left), velocity $u$
+  (middle) and potential $\phi$ (right) computed with the FOPD, the FODD and the SODD (minmod) scheme, together
   with the initial data.}
   \label{fig:sevenbranch-lam2}
 \end{figure}
@@ -384,21 +384,21 @@ computed with the FODD and the SODD scheme, respectively, together with the init
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.48\textwidth]{Figures/Plasma_Expansion/plasmaexpansion_FODD_lambda1e-2_N10000_rho.png}\hfill
-  \includegraphics[width=0.48\textwidth]{Figures/Plasma_Expansion/plasmaexpansion_FODD_lambda1e-2_N10000_u.png}\\[1ex]
-  \includegraphics[width=0.48\textwidth]{Figures/Plasma_Expansion/plasmaexpansion_FODD_lambda1e-2_N10000_phi.png}
-  \caption{Plasma expansion, $\lambda = 10^{-2}$, $N = 10000$: density $\rho$ (top left), velocity $u$ (top right) and
-  potential $\phi$ (bottom) at $t = 3$, $5$ and $7$ computed with the FODD scheme, together with the initial data.}
+  \includegraphics[width=0.32\textwidth]{Figures/Plasma_Expansion/plasmaexpansion_FODD_lambda1e-2_N10000_rho.png}\hfill
+  \includegraphics[width=0.32\textwidth]{Figures/Plasma_Expansion/plasmaexpansion_FODD_lambda1e-2_N10000_u.png}\hfill
+  \includegraphics[width=0.32\textwidth]{Figures/Plasma_Expansion/plasmaexpansion_FODD_lambda1e-2_N10000_phi.png}
+  \caption{Plasma expansion, $\lambda = 10^{-2}$, $N = 10000$: density $\rho$ (left), velocity $u$ (middle) and
+  potential $\phi$ (right) at $t = 3$, $5$ and $7$ computed with the FODD scheme, together with the initial data.}
   \label{fig:plasmaexpansion-fodd}
 \end{figure}
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.48\textwidth]{Figures/Plasma_Expansion/plasmaexpansion_SODD_lambda1e-2_N10000_rho.png}\hfill
-  \includegraphics[width=0.48\textwidth]{Figures/Plasma_Expansion/plasmaexpansion_SODD_lambda1e-2_N10000_u.png}\\[1ex]
-  \includegraphics[width=0.48\textwidth]{Figures/Plasma_Expansion/plasmaexpansion_SODD_lambda1e-2_N10000_phi.png}
-  \caption{Plasma expansion, $\lambda = 10^{-2}$, $N = 10000$: density $\rho$ (top left), velocity $u$ (top right) and
-  potential $\phi$ (bottom) at $t = 3$, $5$ and $7$ computed with the SODD (minmod) scheme, together with the initial
+  \includegraphics[width=0.32\textwidth]{Figures/Plasma_Expansion/plasmaexpansion_SODD_lambda1e-2_N10000_rho.png}\hfill
+  \includegraphics[width=0.32\textwidth]{Figures/Plasma_Expansion/plasmaexpansion_SODD_lambda1e-2_N10000_u.png}\hfill
+  \includegraphics[width=0.32\textwidth]{Figures/Plasma_Expansion/plasmaexpansion_SODD_lambda1e-2_N10000_phi.png}
+  \caption{Plasma expansion, $\lambda = 10^{-2}$, $N = 10000$: density $\rho$ (left), velocity $u$ (middle) and
+  potential $\phi$ (right) at $t = 3$, $5$ and $7$ computed with the SODD (minmod) scheme, together with the initial
   data.}
   \label{fig:plasmaexpansion-sodd}
 \end{figure}

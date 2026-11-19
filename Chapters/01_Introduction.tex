@@ -1,13 +1,13 @@
 \chapter{Introduction}
 \label{sec:introduction}
 
-The Euler-Poisson-Boltzmann (EPB) model describes the plasma ions through a system of pressureless gas dynamics equations subjected to an electrostatic force. The electrostatic potential is related to the ion and electron densities thorugh the Poisson equation. The Boltzmann relation provides a non-linear relationship between the potential and the electron density which allows to close the system. More precisely, the Euler-Poisson-Boltzmann model is written as 
+The Euler-Poisson-Boltzmann (EPB) model describes the plasma ions through a system of pressureless gas dynamics equations subjected to an electrostatic force. The electrostatic potential is related to the ion and electron densities through the Poisson equation. The Boltzmann relation provides a non-linear relationship between the potential and the electron density which allows to close the system. More precisely, the Euler-Poisson-Boltzmann model is written as 
 \begin{align}
     \d_t \rho + \divg (\rho u) &= 0 \label{eq:epb_mass} \\
     m(\d_t (\rho u)\, + \divg (\rho u \otimes u)) &= -e \rho \grad\phi \label{eq:epb_momentum} \\
     - \D\phi &= \frac{e}{\eps_0} \left( \rho - \rho^* \exp\left( \frac{e\phi}{k_B T}\right) \right) \label{eq:epb_poisson}
 \end{align}
-Here, $\rho(x,t) \geq 0, u(x,t) \in \R^d$ and $\phi(x,t) \in \R$ stand for the ion density, ion velocity and electric potential respectively, which depend on the space-variable $x \in \R^d$ and on the time $t \geq 0$. We suppose that the ions bear a single positive elementary charge $e$ and we denote by $m$, their mass. The electron temperature $T$ is supposed uniform and constant in time. $\eps_0$ and $k_B$ respectively refer to the vacuum permittivity and the Boltzmann constant. The operators $\grad$, $\divg$ and $\D$ are respectively the gradient, divergence and Laplace operators and $u \otimes u$ denotes the tensor product of the vector $u$ with itself. $\rho^*$ is usually fixed by either imposing zero total charge
+Here, $\rho(x,t) \geq 0, u(x,t) \in \R^d$ and $\phi(x,t) \in \R$ stand for the ion density, ion velocity and electric potential respectively, which depend on the space-variable $x \in \R^d$ and on the time $t \geq 0$. We suppose that the ions bear a single positive elementary charge $e$ and we denote by $m$, their mass. The electron temperature $T$ is supposed to be uniform and constant in time. $\eps_0$ and $k_B$ respectively refer to the vacuum permittivity and the Boltzmann constant. The operators $\grad$, $\divg$ and $\D$ are respectively the gradient, divergence and Laplace operators and $u \otimes u$ denotes the tensor product of the vector $u$ with itself. $\rho^*$ is usually fixed by either imposing zero total charge
 
 \[
     \int_{\R^d} \left( \rho(x,t) - \rho^* \exp \left(\frac{e\phi(x,t)}{k_B T}\right) \right) = 0

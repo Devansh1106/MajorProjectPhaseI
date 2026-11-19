@@ -20,7 +20,7 @@ The chapter is organized as follows. In Section~\ref{sec:discrete_energy} we def
 The discrete counterpart of the total energy in \eqref{eq:energy_estimate} is defined by
 \begin{equation}
     \label{eq:discrete_energy}
-    \mathcal{E}_h = \underbrace{\sum_i \Dlx\, \frac12 \rho_i u_i^2}_{=:\, \mathcal{E}^{\textup{kin}}} + \underbrace{\frac{\lambda^2}{2} \sum_e \Dlx \left((\partial_{\cE}\phi)_e\right)^2 + \sum_i \Dlx\, e^{\phi_i}(\phi_i - 1)}_{=:\, \mathcal{E}^{\textup{pot}}}.
+    \cE_h = \underbrace{\sum_i \Dlx\, \frac12 \rho_i u_i^2}_{=:\, \cE^{\textup{kin}}} + \underbrace{\frac{\lambda^2}{2} \sum_e \Dlx \left((\partial_{\cE}\phi)_e\right)^2 + \sum_i \Dlx\, e^{\phi_i}(\phi_i - 1)}_{=:\, \cE^{\textup{pot}}}.
 \end{equation}
 The kinetic energy and the electron contribution $e^{\phi}(\phi - 1)$ are cell-centred, whereas the field energy $\frac{\lambda^2}{2}(\d_x\phi)^2$ is edge-centred, since the discrete gradient $\partial_{\cE}\phi$ lives on the edges. In terms of the inner products \eqref{eq:discrete_inner_prod}, the field energy is $\frac{\lambda^2}{2}\norm{\partial_{\cE}\phi}^2_{\cE}$.
 
@@ -88,17 +88,17 @@ In the next step, we establish an energy dissipation property for the scheme \eq
     Let $(\rho, u, \phi)$ solve the scheme \eqref{eq:fo_semi} with $\rho > 0$. Then
     \begin{equation}
         \label{eq:fo_semi_dissipation}
-        \frac{\dd \mathcal{E}_h}{\dd t} = -\frac12 \sum_e |F_e| (\delta u_e)^2 - \Dlx \sum_e (\partial_{\cE}\phi)_e Q_e.
+        \frac{\dd \cE_h}{\dd t} = -\frac12 \sum_e |F_e| (\delta u_e)^2 - \Dlx \sum_e (\partial_{\cE}\phi)_e Q_e.
     \end{equation}
     In particular, when $Q_e \equiv 0$, we get the unconditional stability:
     \begin{equation*}
-        \frac{\dd \mathcal{E}_h}{\dd t} \leq 0.
+        \frac{\dd \cE_h}{\dd t} \leq 0.
     \end{equation*}
 \end{theorem}
 \begin{proof}
     Differentiating the functional
     \begin{equation*}
-        \mathcal{E}^{\textup{pot}} = \frac{\lambda^2}{2} \sum_e \Dlx \left((\partial_{\cE}\phi)_e\right)^2 + \sum_i \Dlx\, e^{\phi_i}(\phi_i - 1)
+        \cE^{\textup{pot}} = \frac{\lambda^2}{2} \sum_e \Dlx \left((\partial_{\cE}\phi)_e\right)^2 + \sum_i \Dlx\, e^{\phi_i}(\phi_i - 1)
     \end{equation*}
     with respect to $t$, using the identity
     \begin{equation*}
@@ -106,7 +106,7 @@ In the next step, we establish an energy dissipation property for the scheme \eq
     \end{equation*}
     followed by the properties (i)--(ii) from Proposition~\ref{prop:properties_discrete_op}, and finally invoking the discrete Poisson equation \eqref{eq:fo_semi_poisson}, one obtains
     \begin{align}
-        \frac{\dd}{\dd t} \mathcal{E}^{\textup{pot}} &= \sum_i \Dlx\, \phi_i\, e^{\phi_i} \frac{\dd \phi_i}{\dd t} + \lambda^2 \Dlx \sum_e (\partial_{\cE}\phi)_e \frac{\dd}{\dd t}(\partial_{\cE}\phi)_e \notag \\
+        \frac{\dd}{\dd t} \cE^{\textup{pot}} &= \sum_i \Dlx\, \phi_i\, e^{\phi_i} \frac{\dd \phi_i}{\dd t} + \lambda^2 \Dlx \sum_e (\partial_{\cE}\phi)_e \frac{\dd}{\dd t}(\partial_{\cE}\phi)_e \notag \\
         &= \sum_i \Dlx\, \phi_i \left[e^{\phi_i} \frac{\dd \phi_i}{\dd t} - \lambda^2 \Bigl(\Delta_{\cM} \frac{\dd \phi}{\dd t}\Bigr)_i\right] \label{eq:pot_step} \\
         &= \sum_i \Dlx\, \phi_i \left[e^{\phi_i} \frac{\dd \phi_i}{\dd t} + \frac{\dd \rho_i}{\dd t} - \frac{\dd \phi_i}{\dd t} e^{\phi_i}\right] \notag \\
         &= -\sum_i \Dlx\, \phi_i (\divm F)_i \notag \\
@@ -125,7 +125,7 @@ In the next step, we establish an energy dissipation property for the scheme \eq
     which follows from applying the discrete product rule to $u^2$ and get
     \begin{equation}
         \label{eq:kin_rate}
-        \frac{\dd}{\dd t} \mathcal{E}^{\textup{kin}} = \sum_i \Dlx\, u_i S_i + \sum_e \delta u_e \Bigl[G_e - \tfrac12 F_e (u_i + u_{\ip})\Bigr].
+        \frac{\dd}{\dd t} \cE^{\textup{kin}} = \sum_i \Dlx\, u_i S_i + \sum_e \delta u_e \Bigl[G_e - \tfrac12 F_e (u_i + u_{\ip})\Bigr].
     \end{equation}
     Using the upwind flux \eqref{eq:mom_flux}, the expression in the brackets can be evaluated to get
     \begin{equation}
@@ -166,7 +166,7 @@ We now turn to the derivation of the energy dissipation property associated with
     Any solution of \eqref{eq:fo_mass}--\eqref{eq:fo_poisson} satisfies
     \begin{equation}
         \label{eq:pot_id}
-        \frac{\mathcal{E}^{\textup{pot},n+1} - \mathcal{E}^{\textup{pot},n}}{\Dlt} + \frac{\cR^{\textup{pot}}}{\Dlt} = \Dlx \sum_e (\partial_{\cE}\phi^{n+1})_e F^{n+1}_e,
+        \frac{\cE^{\textup{pot},n+1} - \cE^{\textup{pot},n}}{\Dlt} + \frac{\cR^{\textup{pot}}}{\Dlt} = \Dlx \sum_e (\partial_{\cE}\phi^{n+1})_e F^{n+1}_e,
     \end{equation}
     where, with $\psi_i := \phi^{n+1}_i - \phi^n_i$,
     \begin{equation}
@@ -194,7 +194,7 @@ We now turn to the derivation of the energy dissipation property associated with
     \begin{equation}
         \label{eq:field_part}
         \begin{split}
-            -\lambda^2 \sum_i \Dlx\, \phi^{n+1}_i (\Delta_{\cM}\psi)_i &= \underbrace{\frac{\lambda^2}{2} \Dlx \sum_e \Bigl[\bigl((\partial_{\cE}\phi^{n+1})_e\bigr)^2 - \bigl((\partial_{\cE}\phi^n)_e\bigr)^2\Bigr]}_{\text{field part of } \mathcal{E}^{\textup{pot},n+1} - \mathcal{E}^{\textup{pot},n}} \\
+            -\lambda^2 \sum_i \Dlx\, \phi^{n+1}_i (\Delta_{\cM}\psi)_i &= \underbrace{\frac{\lambda^2}{2} \Dlx \sum_e \Bigl[\bigl((\partial_{\cE}\phi^{n+1})_e\bigr)^2 - \bigl((\partial_{\cE}\phi^n)_e\bigr)^2\Bigr]}_{\text{field part of } \cE^{\textup{pot},n+1} - \cE^{\textup{pot},n}} \\
             &\quad + \underbrace{\frac{\lambda^2}{2} \Dlx \sum_e \bigl((\partial_{\cE}\psi)_e\bigr)^2}_{\text{first term of } \cR^{\textup{pot}}}.
         \end{split}
     \end{equation}
@@ -206,17 +206,17 @@ We now turn to the derivation of the energy dissipation property associated with
     where the non-negativity follows from the elementary inequality $e^s \geq 1 + s$ for all $s \in \R$. Multiplying \eqref{eq:Psi_ineq} by $\Dlx$, setting $x - y = \psi_i$, and summing over all cells, we obtain
     \begin{equation}
         \label{eq:electron_part}
-        \sum_i \Dlx\, \phi^{n+1}_i \bigl(e^{\phi^{n+1}_i} - e^{\phi^n_i}\bigr) = \underbrace{\sum_i \Dlx \bigl[\Psi(\phi^{n+1}_i) - \Psi(\phi^n_i)\bigr]}_{\text{electron part of } \mathcal{E}^{\textup{pot},n+1} - \mathcal{E}^{\textup{pot},n}} + \underbrace{\sum_i \Dlx\, e^{\phi^n_i} \bigl(e^{\psi_i} - \psi_i - 1\bigr)}_{\text{remaining terms of } \cR^{\textup{pot}}}.
+        \sum_i \Dlx\, \phi^{n+1}_i \bigl(e^{\phi^{n+1}_i} - e^{\phi^n_i}\bigr) = \underbrace{\sum_i \Dlx \bigl[\Psi(\phi^{n+1}_i) - \Psi(\phi^n_i)\bigr]}_{\text{electron part of } \cE^{\textup{pot},n+1} - \cE^{\textup{pot},n}} + \underbrace{\sum_i \Dlx\, e^{\phi^n_i} \bigl(e^{\psi_i} - \psi_i - 1\bigr)}_{\text{remaining terms of } \cR^{\textup{pot}}}.
     \end{equation}
     Adding \eqref{eq:field_part} and \eqref{eq:electron_part}, and dividing both sides by $\Dlt$, gives
     \begin{equation}
         \label{eq:pot_sum}
-        -\frac{\Dlx}{\Dlt} \sum_i \lambda^2 \phi^{n+1}_i (\Delta_{\cM}\psi)_i + \sum_i \frac{\Dlx}{\Dlt}\, \phi^{n+1}_i \bigl(e^{\phi^{n+1}_i} - e^{\phi^n_i}\bigr) = \frac{\mathcal{E}^{\textup{pot},n+1} - \mathcal{E}^{\textup{pot},n}}{\Dlt} + \frac{\cR^{\textup{pot}}}{\Dlt}.
+        -\frac{\Dlx}{\Dlt} \sum_i \lambda^2 \phi^{n+1}_i (\Delta_{\cM}\psi)_i + \sum_i \frac{\Dlx}{\Dlt}\, \phi^{n+1}_i \bigl(e^{\phi^{n+1}_i} - e^{\phi^n_i}\bigr) = \frac{\cE^{\textup{pot},n+1} - \cE^{\textup{pot},n}}{\Dlt} + \frac{\cR^{\textup{pot}}}{\Dlt}.
     \end{equation}
     Using \eqref{eq:rho_diff} and the mass update \eqref{eq:fo_mass} on the left hand side, we finally get
     \begin{equation}
         \label{eq:pot_final}
-        \Dlx \sum_e (\partial_{\cE}\phi^{n+1})_e F^{n+1}_e = \frac{\mathcal{E}^{\textup{pot},n+1} - \mathcal{E}^{\textup{pot},n}}{\Dlt} + \frac{\cR^{\textup{pot}}}{\Dlt}.
+        \Dlx \sum_e (\partial_{\cE}\phi^{n+1})_e F^{n+1}_e = \frac{\cE^{\textup{pot},n+1} - \cE^{\textup{pot},n}}{\Dlt} + \frac{\cR^{\textup{pot}}}{\Dlt}.
     \end{equation}
 \end{proof}
 
@@ -226,7 +226,7 @@ We now turn to the derivation of the energy dissipation property associated with
     \begin{equation}
         \label{eq:kin_id}
         \begin{split}
-            \frac{\mathcal{E}^{\textup{kin},n+1} - \mathcal{E}^{\textup{kin},n}}{\Dlt} + \frac12 \sum_e |F^{n+1}_e| (\delta u^n_e)^2 &= \frac{1}{2\Dlt} \sum_i \Dlx\, \rho^{n+1}_i (u^{n+1}_i - u^n_i)^2 \\
+            \frac{\cE^{\textup{kin},n+1} - \cE^{\textup{kin},n}}{\Dlt} + \frac12 \sum_e |F^{n+1}_e| (\delta u^n_e)^2 &= \frac{1}{2\Dlt} \sum_i \Dlx\, \rho^{n+1}_i (u^{n+1}_i - u^n_i)^2 \\
             &\quad - \Dlx \sum_e \bar{\rho}^n_e \{u^n\}_e (\partial_{\cE}\phi^{n+1})_e.
         \end{split}
     \end{equation}
@@ -249,7 +249,7 @@ We now turn to the derivation of the energy dissipation property associated with
     \begin{equation}
         \label{eq:time_diff}
         \begin{split}
-            \Dlx \sum_i u^n_i \rho^{n+1}_i \frac{u^{n+1}_i - u^n_i}{\Dlt} &= \frac{\mathcal{E}^{\textup{kin},n+1} - \mathcal{E}^{\textup{kin},n}}{\Dlt} + \frac12 \sum_i \Dlx\, (u^n_i)^2 (\divm F^{n+1})_i \\
+            \Dlx \sum_i u^n_i \rho^{n+1}_i \frac{u^{n+1}_i - u^n_i}{\Dlt} &= \frac{\cE^{\textup{kin},n+1} - \cE^{\textup{kin},n}}{\Dlt} + \frac12 \sum_i \Dlx\, (u^n_i)^2 (\divm F^{n+1})_i \\
             &\quad - \frac{1}{2\Dlt} \sum_i \Dlx\, \rho^{n+1}_i (u^{n+1}_i - u^n_i)^2.
         \end{split}
     \end{equation}
@@ -278,7 +278,7 @@ Using the two lemmas stated above, we establish the following energy stability r
         \label{eq:cond_H}
         \eta_e \geq \frac{(\bar{\rho}^n_e)^2}{\check{\rho}^{n+1}_e},
     \end{equation}
-    with $\check{\rho}$ the harmonic edge mean \eqref{eq:harm}. Then $\mathcal{E}^{n+1}_h \leq \mathcal{E}^n_h$ and $\rho^{n+1}_i \geq \frac45 \rho^n_i > 0$ for all $i$.
+    with $\check{\rho}$ the harmonic edge mean \eqref{eq:harm}. Then $\cE^{n+1}_h \leq \cE^n_h$ and $\rho^{n+1}_i \geq \frac45 \rho^n_i > 0$ for all $i$.
 \end{theorem}
 \begin{proof}
     Using the mass update \eqref{eq:fo_mass} and the CFL condition \eqref{eq:cond_CFL},
@@ -290,7 +290,7 @@ Using the two lemmas stated above, we establish the following energy stability r
     \begin{equation}
         \label{eq:energy_sum}
         \begin{split}
-            \frac{\mathcal{E}^{n+1}_h - \mathcal{E}^n_h}{\Dlt} + \frac12 \sum_e |F^{n+1}_e| (\delta u^n_e)^2 &\leq \frac{1}{2\Dlt} \sum_i \Dlx\, \rho^{n+1}_i (u^{n+1}_i - u^n_i)^2 \\
+            \frac{\cE^{n+1}_h - \cE^n_h}{\Dlt} + \frac12 \sum_e |F^{n+1}_e| (\delta u^n_e)^2 &\leq \frac{1}{2\Dlt} \sum_i \Dlx\, \rho^{n+1}_i (u^{n+1}_i - u^n_i)^2 \\
             &\quad - \Dlx \sum_e \bar{\rho}^n_e \{u^n\}_e (\partial_{\cE}\phi^{n+1})_e \\
             &\quad + \Dlx \sum_e (\partial_{\cE}\phi^{n+1})_e F^{n+1}_e,
         \end{split}
@@ -304,7 +304,7 @@ Using the two lemmas stated above, we establish the following energy stability r
     \begin{equation}
         \label{eq:energy_pre}
         \begin{split}
-            \frac{\mathcal{E}^{n+1}_h - \mathcal{E}^n_h}{\Dlt} + \frac12 \sum_e |F^{n+1}_e| (\delta u^n_e)^2 &+ \Dlt \Dlx \sum_e \eta_e \bigl((\partial_{\cE}\phi^{n+1})_e\bigr)^2 \\
+            \frac{\cE^{n+1}_h - \cE^n_h}{\Dlt} + \frac12 \sum_e |F^{n+1}_e| (\delta u^n_e)^2 &+ \Dlt \Dlx \sum_e \eta_e \bigl((\partial_{\cE}\phi^{n+1})_e\bigr)^2 \\
             &\leq \frac{1}{2\Dlt} \sum_i \Dlx\, \rho^{n+1}_i (u^{n+1}_i - u^n_i)^2.
         \end{split}
     \end{equation}
@@ -346,7 +346,7 @@ Using the two lemmas stated above, we establish the following energy stability r
     \end{equation}
     Further, upon regrouping by edges, each edge contributes $|F^-_e| (\delta u^n_e)^2 \leq |F_e| (\delta u^n_e)^2$. Hence, the term in \eqref{eq:conv_part} is at most $\frac14 \sum_e |F_e| (\delta u^n_e)^2$, dominated by the upwind term $\frac12 \sum_e |F_e| (\delta u^n_e)^2$ on the left-hand side of \eqref{eq:energy_pre}.
 
-    Both terms arising from the right-hand side of \eqref{eq:energy_pre} are therefore absorbed, and hence we get the inequality $\mathcal{E}^{n+1}_h \leq \mathcal{E}^n_h$.
+    Both terms arising from the right-hand side of \eqref{eq:energy_pre} are therefore absorbed, and hence we get the inequality $\cE^{n+1}_h \leq \cE^n_h$.
 \end{proof}
 
 Note that the stability condition \eqref{eq:cond_H} on $\eta_e$ is implicit. However, under the stability condition \eqref{eq:cond_CFL}, an explicit choice can be made.
@@ -422,7 +422,7 @@ This analysis explains three features of the numerical results. First, when $\la
 \begin{equation*}
     \bigl(1 + \tfrac12 \xi^2\bigr)^{T/\Dlt} \approx \exp\Bigl(\tfrac12 u_0\, \xi\, \frac{T}{\Dlx}\Bigr).
 \end{equation*}
-The time-step constraint \eqref{eq:cond_CFL} mitigates this growth by decreasing $\xi$ as $\min \rho$ vanishes. The amplification becomes visible when a larger time step is employed, or when the mesh is refined while keeping $\xi$ and $\lambda$ fixed. Second, this instability does not contradict Theorem~\ref{thm:fo_fully_energy}. The associated unstable mode leaves the velocity field unchanged and generates only a weak potential; consequently, its contribution to $\mathcal{E}_h$ is too small to be captured by the energy estimate. Third, the collapse of $\Dlt$ is not a sufficient evidence that the computation has failed. In the numerical experiments, such collapse is accompanied by spurious grid-scale oscillations, whereas the proposed density-dissipation scheme remains robust and advances through this regime without difficulty.
+The time-step constraint \eqref{eq:cond_CFL} mitigates this growth by decreasing $\xi$ as $\min \rho$ vanishes. The amplification becomes visible when a larger time step is employed, or when the mesh is refined while keeping $\xi$ and $\lambda$ fixed. Second, this instability does not contradict Theorem~\ref{thm:fo_fully_energy}. The associated unstable mode leaves the velocity field unchanged and generates only a weak potential; consequently, its contribution to $\cE_h$ is too small to be captured by the energy estimate. Third, the collapse of $\Dlt$ is not a sufficient evidence that the computation has failed. In the numerical experiments, such collapse is accompanied by spurious grid-scale oscillations, whereas the proposed density-dissipation scheme remains robust and advances through this regime without difficulty.
 % TODO: the paper says "numerical experiments reported in Section 5"; add a \ref once the numerical results chapter exists.
 
 \subsection{Implicit Density Dissipation}
@@ -540,9 +540,9 @@ Finally, we prove the energy stability.
     Then $\rho^{n+1}_i \geq (1-\theta) \rho^n_i > 0$ for all $i$, and
     \begin{equation}
         \label{eq:energy_dd}
-        \mathcal{E}^{n+1}_h + \cR^{\textup{pot}} + \frac{\kappa \Dlt}{\lambda^2} \norm{\rho^{n+1} - e^{\phi^{n+1}}}^2_{\cM} + \Dlt \Dlx \sum_e \Bigl(\mu_e - \frac{\Dlt (\bar{\rho}^n_e)^2}{2(1-\theta) \check{\rho}^n_e}\Bigr) \bigl((\partial_{\cE}\phi^{n+1})_e\bigr)^2 \leq \mathcal{E}^n_h,
+        \cE^{n+1}_h + \cR^{\textup{pot}} + \frac{\kappa \Dlt}{\lambda^2} \norm{\rho^{n+1} - e^{\phi^{n+1}}}^2_{\cM} + \Dlt \Dlx \sum_e \Bigl(\mu_e - \frac{\Dlt (\bar{\rho}^n_e)^2}{2(1-\theta) \check{\rho}^n_e}\Bigr) \bigl((\partial_{\cE}\phi^{n+1})_e\bigr)^2 \leq \cE^n_h,
     \end{equation}
-    with $\cR^{\textup{pot}} \geq 0$ as in \eqref{eq:Rpot}. In particular $\mathcal{E}^{n+1}_h \leq \mathcal{E}^n_h$.
+    with $\cR^{\textup{pot}} \geq 0$ as in \eqref{eq:Rpot}. In particular $\cE^{n+1}_h \leq \cE^n_h$.
 \end{theorem}
 \begin{proof}
     The positivity of $\rho$ is immediate. Using \eqref{eq:fo_mass}, we obtain $\rho^{n+1}_i = \rho^n_i - b_i + \sum_e a_{i,e} \geq \rho^n_i - b_i \geq (1-\theta) \rho^n_i > 0$.
@@ -550,7 +550,7 @@ Finally, we prove the energy stability.
     Next, we combine the potential and kinetic energy identities. Proceeding as in the derivation of \eqref{eq:energy_pre} gives
     \begin{equation}
         \label{eq:energy_dd_pre}
-        \mathcal{E}^{n+1}_h - \mathcal{E}^n_h + \cR^{\textup{pot}} + \frac{\Dlt}{2} \sum_e |F_e| (\delta u^n_e)^2 + \Dlt (\partial_{\cE}\phi^{n+1}, Q)_{\cE} = \frac12 \sum_i \Dlx\, \rho^{n+1}_i (u^{n+1}_i - u^n_i)^2.
+        \cE^{n+1}_h - \cE^n_h + \cR^{\textup{pot}} + \frac{\Dlt}{2} \sum_e |F_e| (\delta u^n_e)^2 + \Dlt (\partial_{\cE}\phi^{n+1}, Q)_{\cE} = \frac12 \sum_i \Dlx\, \rho^{n+1}_i (u^{n+1}_i - u^n_i)^2.
     \end{equation}
     Inserting the dissipation identity \eqref{eq:dissipation_id} on the left and the bound \eqref{eq:kin_bound} on the right yields the required inequality \eqref{eq:energy_dd}.
 \end{proof}
@@ -573,7 +573,7 @@ Adding \eqref{eq:energy_dd} over all $n$ yields the following estimate for the t
     \label{cor:net_charge}
     Assume the assumptions of Theorem~\ref{thm:fo_dd_energy} are satisfied at each time step, with $\kappa = \kappa_n$ at step $n$. Then
     \begin{equation*}
-        \sum_n \Dlt\, \kappa_n \norm{\rho^{n+1} - e^{\phi^{n+1}}}^2_{\cM} \leq \lambda^2 (\mathcal{E}^0_h + |\Omega|).
+        \sum_n \Dlt\, \kappa_n \norm{\rho^{n+1} - e^{\phi^{n+1}}}^2_{\cM} \leq \lambda^2 (\cE^0_h + |\Omega|).
     \end{equation*}
 \end{corollary}
 
@@ -591,7 +591,7 @@ A disadvantage of implicit dissipation is that the mass update and the Poisson e
         \label{eq:cond_P}
         \frac{2\kappa \Dlt}{\Dlx^2} \bigl(\hat{\rho}^n_{\imh} + \hat{\rho}^n_{\iph}\bigr) \leq \min\bigl(e^{\phi^n_i}, e^{\phi^{n+1}_i}\bigr) \quad \text{at every cell,} \qquad \frac{4\kappa \Dlt}{\Dlx^2} \leq 1.
     \end{equation}
-    Then $\mathcal{E}^{n+1}_h \leq \mathcal{E}^n_h$.
+    Then $\cE^{n+1}_h \leq \cE^n_h$.
 \end{proposition}
 \begin{proof}
     Put $h := \phi^{n+1} - \phi^n$. Using the Poisson equation \eqref{eq:fo_poisson} at level $n$, the logarithmic mean \eqref{eq:log_mean} and Proposition~\ref{prop:properties_discrete_op}(ii) gives the identity
@@ -726,11 +726,11 @@ The semi-discrete second-order scheme is \eqref{eq:fo_semi} with the fluxes \eqr
     Let $(\rho, u, \phi)$ solve the semi-discrete second-order scheme with $\rho > 0$ and with the limited slopes \eqref{eq:so_slope}. Then
     \begin{equation}
         \label{eq:so_dissipation}
-        \frac{\dd \mathcal{E}_h}{\dd t} = -\frac12 \sum_e |F_e|\, \beta_e (\delta u_e)^2 - \Dlx \sum_e (\partial_{\cE}\phi)_e Q_e,
+        \frac{\dd \cE_h}{\dd t} = -\frac12 \sum_e |F_e|\, \beta_e (\delta u_e)^2 - \Dlx \sum_e (\partial_{\cE}\phi)_e Q_e,
     \end{equation}
     with $\beta_e \in [0,1]$ as in Lemma~\ref{lem:so_upwind}. In particular, when $Q_e \equiv 0$, we get the unconditional stability:
     \begin{equation*}
-        \frac{\dd \mathcal{E}_h}{\dd t} \leq 0.
+        \frac{\dd \cE_h}{\dd t} \leq 0.
     \end{equation*}
 \end{theorem}
 \begin{proof}
@@ -744,7 +744,7 @@ In the subsequent step, we introduce a dissipation $Q_e$ into the mass flux with
     Let $Q$ be of the form \eqref{eq:Q_mu}, i.e., $Q_e = \mu_e (\partial_{\cE}\phi)_e - \kappa \lambda^2 (\partial_{\cE}\Delta_{\cM}\phi)_e$ with $\mu_e \geq 0$ and $\kappa \geq 0$ constant. Then, under the assumptions of Theorem~\ref{thm:so_semi_energy},
     \begin{equation}
         \label{eq:so_dissipation_Q}
-        \frac{\dd \mathcal{E}_h}{\dd t} = -\frac12 \sum_e |F_e|\, \beta_e (\delta u_e)^2 - \Dlx \sum_e \mu_e \bigl((\partial_{\cE}\phi)_e\bigr)^2 - \kappa \lambda^2 \norm{\Delta_{\cM}\phi}^2_{\cM} \leq 0.
+        \frac{\dd \cE_h}{\dd t} = -\frac12 \sum_e |F_e|\, \beta_e (\delta u_e)^2 - \Dlx \sum_e \mu_e \bigl((\partial_{\cE}\phi)_e\bigr)^2 - \kappa \lambda^2 \norm{\Delta_{\cM}\phi}^2_{\cM} \leq 0.
     \end{equation}
 \end{corollary}
 \begin{proof}
