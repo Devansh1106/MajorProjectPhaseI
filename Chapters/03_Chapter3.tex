@@ -1,9 +1,9 @@
 \chapter{Energy-Stable Asymptotic Preserving Schemes for the EPB System}
 \label{sec:ap_schemes}
 
-The finite volume schemes of Chapter~\ref{sec:finite_volume_framework} were presented for systems of hyperbolic conservation laws. The scaled EPB model \eqref{eq:epb_mass_scaled}--\eqref{eq:epb_poisson_scaled} does not fit directly into this setting, for three reasons. First, the electrostatic force $-\rho\, \d_x \phi$ in the momentum equation \eqref{eq:epb_momentum_scaled} is a non-conservative source term. Second, the potential is not evolved in time but is determined by the density through the non-linear elliptic equation \eqref{eq:epb_poisson_scaled}, so that the system is of mixed hyperbolic-elliptic type. Third, the coupling between the density and the potential becomes stiff as $\lambda \to 0$. As discussed in Section~\ref{sec:time_integration}, an explicit Godunov type scheme then has to resolve the Debye length, i.e.\ $\Dlt, \Dlx = \bigO(\lambda)$, which is not affordable in the quasineutral regime.
+The finite-volume schemes of Chapter~\ref{sec:finite_volume_framework} were presented for systems of hyperbolic conservation laws. The scaled EPB model \eqref{eq:epb_mass_scaled}--\eqref{eq:epb_poisson_scaled} does not fit directly into this setting, for three reasons. First, the electrostatic force $-\rho\, \d_x \phi$ in the momentum equation \eqref{eq:epb_momentum_scaled} is a non-conservative source term. Second, the potential is not evolved in time but is determined by the density through the non-linear elliptic equation \eqref{eq:epb_poisson_scaled}, so that the system is of mixed hyperbolic-elliptic type. Third, the coupling between the density and the potential becomes stiff as $\lambda \to 0$. As discussed in Section~\ref{sec:time_integration}, an explicit Godunov type scheme then has to resolve the Debye length, i.e.\ $\Dlt, \Dlx = \bigO(\lambda)$, which is not affordable in the quasineutral regime.
 
-In this chapter we construct two finite volume schemes for the EPB model, one of first order and one of second order, which are designed to meet the following requirements.
+In this chapter we construct two finite-volume schemes for the EPB model, one of first order and one of second order, which are designed to meet the following requirements.
 \begin{enumerate}[label=(\roman*), topsep=0pt]
     \item \emph{Positivity.} The ion density remains positive, $\rho^n_i > 0$ for all $i$ and $n$, so that the numerical solution stays in the set of physical states \eqref{eq:physical_states}.
     \item \emph{Energy stability.} The scheme satisfies a discrete counterpart of the energy estimate \eqref{eq:energy_estimate}, i.e.\ a discrete total energy does not increase in time.
@@ -13,7 +13,7 @@ The three requirements are not independent of each other. The energy estimate is
 
 Throughout this chapter we use the mesh, the discrete operators and the interface quantities of Section~\ref{sec:mesh_unknowns}. Two conventions are fixed from now on. Since $\lambda$ is a fixed parameter of the scheme, we drop the superscript $\lambda$ and write $(\rho, u, \phi)$ for $(\rho^\lambda, u^\lambda, \phi^\lambda)$. Moreover, the analysis is carried out on the periodic interval $\T$, as in Chapter~\ref{sec:finite_volume_framework}. The boundary enters the analysis only through the summation by parts formula of Proposition~\ref{prop:properties_discrete_op}(i). Its boundary terms also vanish if the edge quantity is zero on the boundary edges, which is the case for the numerical fluxes and for the discrete gradient of the potential under the boundary conditions \eqref{eq:initial_boundary_con}.
 
-The chapter is organized as follows. In Section~\ref{sec:discrete_energy} we define the discrete energy and collect the structural choices that are common to both schemes. Section~\ref{sec:fo_semi_discrete} introduces the first order scheme in semi-discrete form and establishes its energy dissipation. The fully discrete first order scheme and its energy stability are the subject of Section~\ref{sec:fo_fully_discrete}. In Section~\ref{sec:density_dissipation} the scheme is supplemented with a density dissipation which removes grid scale oscillations in the dispersive regime. Finally, Section~\ref{sec:second_order_scheme} presents the second order scheme, which combines the reconstruction of Section~\ref{sec:second_order} with the ARS(2,2,2) time integration of Section~\ref{subsec:imex_rk}. For the second order scheme, energy dissipation is proven on the semi-discrete level only.
+The chapter is organized as follows. In Section~\ref{sec:discrete_energy} we define the discrete energy and collect the structural choices that are common to both schemes. Section~\ref{sec:fo_semi_discrete} introduces the first-order scheme in semi-discrete form and establishes its energy dissipation. The fully-discrete first-order scheme and its energy stability are the subject of Section~\ref{sec:fo_fully_discrete}. In Section~\ref{sec:density_dissipation} the scheme is supplemented with a density dissipation which removes grid-scale oscillations in the dispersive regime. Finally, Section~\ref{sec:second_order_scheme} presents the second-order scheme, which combines the reconstruction of Section~\ref{sec:second_order} with the ARS(2,2,2) time integration of Section~\ref{subsec:imex_rk}. For the second-order scheme, energy dissipation is proven on the semi-discrete level only.
 
 \section{Discrete Energy and Structural Choices}
 \label{sec:discrete_energy}
@@ -35,9 +35,9 @@ Both schemes of this chapter are built on the following three structural choices
     where $\bar{\rho}_{\iph} = \mathrm{LM}(\rho_i, \rho_{\ip})$ denotes the logarithmic mean \eqref{eq:log_mean}.
     \item \label{item:S3} The convective mass flux is taken as $\bar{\rho}_e \{u\}_e$, where $\bar{\rho}_e$ is the logarithmic mean and $\{u\}_e$ is the averaged velocity \eqref{eq:avg-jump-pm}.
 \end{enumerate}
-The choices \ref{item:S2} and \ref{item:S3} use the same interface density $\bar{\rho}_e$. On the continuous level, the term $\d_x(\rho u)\phi$ in the potential energy identity \eqref{eq:potential_energy} and the term $\rho u\, \d_x \phi$ in the kinetic energy identity \eqref{eq:kinetic_energy} combine to the divergence $\d_x(\rho\phi u)$, which is the step that yields the total energy identity \eqref{eq:total_energy}.
+The choices \ref{item:S2} and \ref{item:S3} use the same interface density $\bar{\rho}_e$. On the continuous level, the term $\d_x(\rho u)\phi$ in the potential-energy identity \eqref{eq:potential_energy} and the term $\rho u\, \d_x \phi$ in the kinetic-energy identity \eqref{eq:kinetic_energy} combine to the divergence $\d_x(\rho\phi u)$, which is the step that yields the total energy identity \eqref{eq:total_energy}.
 
-\begin{lemma}[Source Term Duality]
+\begin{lemma}[Source-Term Duality]
     \label{lem:source-pair}
     With $S$ as in \eqref{eq:source}, the following duality holds:
     \begin{equation}
@@ -54,7 +54,7 @@ The choices \ref{item:S2} and \ref{item:S3} use the same interface density $\bar
     which is \eqref{eq:source_duality} by the definition of $\{u\}_e$ in \eqref{eq:avg-jump-pm}.
 \end{proof}
 
-\section{First Order Finite Volume Scheme}
+\section{First-Order Finite-Volume Scheme}
 \label{sec:fo_semi_discrete}
 This section presents the first-order finite-volume discretisation employed to approximate the EPB system \eqref{eq:epb_mass_scaled}--\eqref{eq:epb_poisson_scaled} on a mesh. The scheme is obtained by integrating the balance laws over each control volume, computing numerical fluxes at cell interfaces from a piecewise-constant representation $\rho_i(t), u_i(t)$ and $\phi_i(t)$ of the solution, and then coupling this with a discretisation of the elliptic equation \eqref{eq:epb_poisson_scaled}.
 
@@ -146,7 +146,7 @@ In the next step, we establish an energy dissipation property for the scheme \eq
     Theorem~\ref{thm:fo_semi_energy} holds with $Q_e \equiv 0$ since upwinding provides the needed semi-discrete dissipation. A nonzero $Q_e$ is required only after time discretisation because: (i) the time step generates kinetic energy $\frac{1}{2\Dlt} \sum_i \Dlx\, \rho^{n+1}_i (u^{n+1}_i - u^n_i)^2$, which has no semi-discrete counterpart and is not fully dissipated by upwinding; (ii) the electric force must enter the mass flux implicitly to remain consistent with the quasineutral limit $\lambda \to 0$. Both are achieved by $Q_e = \eta_e\, \Dlt\, (\partial_{\cE}\phi^{n+1})_e$, which is $\bigO(\Dlt)$ and vanishes as $\Dlt \to 0$. At first order, we choose $\eta_e$ so as to control this kinetic-energy production while in second order, IMEX-stage consistency imposes $\eta_e = \gamma \bar{\rho}_e$, with $\gamma$ a Runge--Kutta coefficient.
 \end{remark}
 
-\section{Fully Discrete Scheme}
+\section{Fully-Discrete Scheme}
 \label{sec:fo_fully_discrete}
 Assume that $(\rho^n, u^n, \phi^n)$ is given with $\rho^n > 0$ and with $\phi^n$ satisfying the Poisson equation at level $n$. The numerical scheme computes $(\rho^{n+1}, u^{n+1}, \phi^{n+1})$ as the solution of
 \begin{subequations}
@@ -159,9 +159,9 @@ Assume that $(\rho^n, u^n, \phi^n)$ is given with $\rho^n > 0$ and with $\phi^n$
 \end{subequations}
 where the convective fluxes $F^{n+1}$ and $G^{n+1}$ are given by \eqref{eq:mass_flux}--\eqref{eq:mom_flux} and are computed using $(\rho^n, u^n)$. The stabilisation term is chosen as $Q_e = \eta_e\, \Dlt\, (\partial_{\cE}\phi^{n+1})_e$, while the source term $S^{n+1}$ is defined as in \eqref{eq:source}; both are evaluated at $(\rho^n, \phi^{n+1})$. The updates \eqref{eq:fo_mass} and \eqref{eq:fo_poisson} are coupled through $Q$ and are solved together for $\phi^{n+1}$ using Newton's method, along the lines of \cite{ARUN2025}. After computing $\phi^{n+1}$, both $\rho^{n+1}$ and $u^{n+1}$ can be obtained by explicit evaluation.
 
-We now turn to the derivation of the energy dissipation property associated with the fully discrete scheme \eqref{eq:fo_fully}.
+We now turn to the derivation of the energy dissipation property associated with the fully-discrete scheme \eqref{eq:fo_fully}.
 
-\begin{lemma}[Discrete Potential Energy Identity]
+\begin{lemma}[Discrete Potential-Energy Identity]
     \label{lem:pot_id}
     Any solution of \eqref{eq:fo_mass}--\eqref{eq:fo_poisson} satisfies
     \begin{equation}
@@ -213,14 +213,14 @@ We now turn to the derivation of the energy dissipation property associated with
         \label{eq:pot_sum}
         -\frac{\Dlx}{\Dlt} \sum_i \lambda^2 \phi^{n+1}_i (\Delta_{\cM}\psi)_i + \sum_i \frac{\Dlx}{\Dlt}\, \phi^{n+1}_i \bigl(e^{\phi^{n+1}_i} - e^{\phi^n_i}\bigr) = \frac{\cE^{\textup{pot},n+1} - \cE^{\textup{pot},n}}{\Dlt} + \frac{\cR^{\textup{pot}}}{\Dlt}.
     \end{equation}
-    Using \eqref{eq:rho_diff} and the mass update \eqref{eq:fo_mass} on the left hand side, we finally get
+    Using \eqref{eq:rho_diff} and the mass update \eqref{eq:fo_mass} on the left-hand side, we finally get
     \begin{equation}
         \label{eq:pot_final}
         \Dlx \sum_e (\partial_{\cE}\phi^{n+1})_e F^{n+1}_e = \frac{\cE^{\textup{pot},n+1} - \cE^{\textup{pot},n}}{\Dlt} + \frac{\cR^{\textup{pot}}}{\Dlt}.
     \end{equation}
 \end{proof}
 
-\begin{lemma}[Discrete Kinetic Energy Identity]
+\begin{lemma}[Discrete Kinetic-Energy Identity]
     \label{lem:kin_id}
     Any solution of \eqref{eq:fo_mass}--\eqref{eq:fo_poisson} satisfies
     \begin{equation}
@@ -286,7 +286,7 @@ Using the two lemmas stated above, we establish the following energy stability r
         \label{eq:positivity}
         \rho^{n+1}_i \geq \rho^n_i - \frac{\Dlt}{\Dlx} \bigl(|F_{\iph}| + |F_{\imh}|\bigr) \geq \frac45 \rho^n_i > 0.
     \end{equation}
-    We begin with the potential energy balance \eqref{eq:pot_id} established in Lemma~\ref{lem:pot_id}, neglect the non-negative remainder term $\cR^{\textup{pot}} \geq 0$, and subsequently add the resulting inequality to the kinetic energy balance \eqref{eq:kin_id} from Lemma~\ref{lem:kin_id} and get
+    We begin with the potential-energy balance \eqref{eq:pot_id} established in Lemma~\ref{lem:pot_id}, neglect the non-negative remainder term $\cR^{\textup{pot}} \geq 0$, and subsequently add the resulting inequality to the kinetic-energy balance \eqref{eq:kin_id} from Lemma~\ref{lem:kin_id} and get
     \begin{equation}
         \label{eq:energy_sum}
         \begin{split}
@@ -389,7 +389,7 @@ Note that the stability condition \eqref{eq:cond_H} on $\eta_e$ is implicit. How
 \label{sec:density_dissipation}
 Though Theorem~\ref{thm:fo_fully_energy} holds uniformly in $\lambda$, the robustness of the underlying scheme is more pronounced in the quasineutral regime \cite{ARUN2025}. When the mesh resolves the Debye length, the ion density oscillates at the grid scale, $\min \rho$ drops, and \eqref{eq:cond_CFL} forces $\Dlt \to 0$; otherwise the density becomes negative. We attribute this failure to insufficient dissipation and fix it by adding a density-dissipation term evaluated at $n+1$ to $Q$. The modified scheme is energy-stable under an analogous CFL-type condition, and it strengthens Theorem~\ref{thm:fo_fully_energy}. The implicit dissipation is essential, including the survival in the limit $\lambda \to 0$.
 
-\subsection{Grid Scale Oscillations in the Dispersive Regime}
+\subsection{Grid-Scale Oscillations in the Dispersive Regime}
 \label{subsec:grid_oscillations}
 The convective part $\bar{\rho}_e \{u\}_e$ of the mass flux is a centred average, so the only density dissipation in the mass update \eqref{eq:fo_mass} is accounted by $Q$. To see its effect in different regimes, we perform a linearised analysis. To this end, set $\rho = 1 + r$, $u = u_0 + v$, $\phi$ small, with $u_0 > 0$. A constant base state gives $\eta_e \equiv \eta$. Let $\alpha = \Dlt/\Dlx$ be the mesh ratio and $\xi = u_0 \alpha$ be the CFL number. Linearising \eqref{eq:fo_mass}--\eqref{eq:fo_poisson}, and using the approximation $e^{\phi} \approx 1 + \phi$ gives the system:
 \begin{align*}
@@ -451,7 +451,7 @@ Using \eqref{eq:logmean_jump}, the density jump term in \eqref{eq:Q_dd} can be s
     \label{eq:split}
     \kappa\, (\partial_{\cE}\rho^{n+1})_e = \underbrace{\kappa \hat{\rho}_e\, (\partial_{\cE}\phi^{n+1})_e}_{\text{electron part}} + \underbrace{\kappa \bigl(\partial_{\cE}(\rho^{n+1} - e^{\phi^{n+1}})\bigr)_e}_{\text{net-charge part}}.
 \end{equation}
-The first part is the jump of the electron density, written as a jump of $\phi$. The second part is the jump of $\rho - e^{\phi}$, the net charge density, the difference between the ion and electron densities. Using \eqref{eq:logmean_jump}--\eqref{eq:split} and the Poisson equation \eqref{eq:fo_poisson} in \eqref{eq:Q_dd} then gives
+The first part is the jump of the electron density, written as a jump of $\phi$. The second part is the jump of $\rho - e^{\phi}$, the net-charge density, the difference between the ion and electron densities. Using \eqref{eq:logmean_jump}--\eqref{eq:split} and the Poisson equation \eqref{eq:fo_poisson} in \eqref{eq:Q_dd} then gives
 \begin{equation}
     \label{eq:Q_mu}
     Q_e = \mu_e (\partial_{\cE}\phi^{n+1})_e - \kappa \lambda^2 (\partial_{\cE}\Delta_{\cM}\phi^{n+1})_e,
@@ -494,7 +494,7 @@ For a given mass flux $F$, we define
     \label{eq:a_b}
     a_{i,e} := \frac{\Dlt}{\Dlx} |F^-_{i,e}|, \quad b_i := \frac{\Dlt}{\Dlx} \sum_{e \in \cN(i)} F^+_{i,e},
 \end{equation}
-which represent, respectively, the mass entering the control volume $K_i$ through face $e$ and the mass exiting $K_i$ over one time step, using the outward-oriented convention \eqref{eq:outward-conven}. We then derive the stability condition needed to control the kinetic energy production.
+which represent, respectively, the mass entering the control volume $K_i$ through face $e$ and the mass exiting $K_i$ over one time step, using the outward-oriented convention \eqref{eq:outward-conven}. We then derive the stability condition needed to control the kinetic-energy production.
 
 \begin{lemma}
     \label{lem:outflow}
@@ -529,7 +529,7 @@ which represent, respectively, the mass entering the control volume $K_i$ throug
 
 Finally, we prove the energy stability.
 
-\begin{theorem}[First-order fully discrete energy stability with density dissipation]
+\begin{theorem}[First-order fully-discrete energy stability with density dissipation]
     \label{thm:fo_dd_energy}
     Let $\rho^n > 0$, let \eqref{eq:fo_poisson} hold at level $n$, and let $(\rho^{n+1}, u^{n+1}, \phi^{n+1})$ solve \eqref{eq:fo_mass}--\eqref{eq:fo_poisson} with $F_e = \bar{\rho}^n_e \{u\}^n_e - Q_e$, where $Q$ is of the form \eqref{eq:Q_dd} with $\mu_e \geq 0$ and $\kappa \geq 0$ constant; this includes \eqref{eq:Q_mu} and the linearised variant. Suppose that the solution satisfies the stability condition \eqref{eq:cond_CFLt} for some $\theta \in (0,1)$ and that at every edge
     \begin{equation}
@@ -547,7 +547,7 @@ Finally, we prove the energy stability.
 \begin{proof}
     The positivity of $\rho$ is immediate. Using \eqref{eq:fo_mass}, we obtain $\rho^{n+1}_i = \rho^n_i - b_i + \sum_e a_{i,e} \geq \rho^n_i - b_i \geq (1-\theta) \rho^n_i > 0$.
 
-    Next, we combine the potential and kinetic energy identities. Proceeding as in the derivation of \eqref{eq:energy_pre} gives
+    Next, we combine the potential- and kinetic-energy identities. Proceeding as in the derivation of \eqref{eq:energy_pre} gives
     \begin{equation}
         \label{eq:energy_dd_pre}
         \cE^{n+1}_h - \cE^n_h + \cR^{\textup{pot}} + \frac{\Dlt}{2} \sum_e |F_e| (\delta u^n_e)^2 + \Dlt (\partial_{\cE}\phi^{n+1}, Q)_{\cE} = \frac12 \sum_i \Dlx\, \rho^{n+1}_i (u^{n+1}_i - u^n_i)^2.
@@ -615,7 +615,7 @@ A disadvantage of implicit dissipation is that the mass update and the Poisson e
 
 We close this section with a brief discussion on the resolution of the implicit step, the choice of the parameter $\kappa$, and the quasineutral limit $\lambda \to 0$.
 
-Let $\rho^* := \rho^n - \Dlt\, \divm (\bar{\rho}^n \{u^n\})$. Eliminating $\rho^{n+1}$ from \eqref{eq:fo_mass} and \eqref{eq:fo_poisson} yields an equation for $\phi = \phi^{n+1}$. Invoking the dissipation relation \eqref{eq:Q_dd} with $\nu = 0$, we obtain the nonlinear equation
+Let $\rho^* := \rho^n - \Dlt\, \divm (\bar{\rho}^n \{u^n\})$. Eliminating $\rho^{n+1}$ from \eqref{eq:fo_mass} and \eqref{eq:fo_poisson} yields an equation for $\phi = \phi^{n+1}$. Invoking the dissipation relation \eqref{eq:Q_dd} with $\nu = 0$, we obtain the non-linear equation
 \begin{equation*}
     (I - \kappa \Dlt \Delta_{\cM}) (e^{\phi} - \lambda^2 \Delta_{\cM}\phi) - \Dlt^2\, \divm (\eta\, \partial_{\cE}\phi) = \rho^*,
 \end{equation*}
@@ -662,10 +662,10 @@ which is constant in space and updated at every step. It satisfies the condition
 
 \begin{remark}
     \label{rem:qn_limit}
-    The nonlinear problem \eqref{eq:elliptic} remains uniquely solvable even as $\lambda \to 0$. The limit scheme is a consistent first-order discretisation of the isothermal Euler system, with Rusanov-type density diffusion added. The stability conditions \eqref{eq:cond_CFLt} and \eqref{eq:cond_Ht} do not degenerate as $\lambda \to 0$ as neither involves $\lambda$.
+    The non-linear problem \eqref{eq:elliptic} remains uniquely solvable even as $\lambda \to 0$. The limit scheme is a consistent first-order discretisation of the isothermal Euler system, with Rusanov-type density diffusion added. The stability conditions \eqref{eq:cond_CFLt} and \eqref{eq:cond_Ht} do not degenerate as $\lambda \to 0$ as neither involves $\lambda$.
 \end{remark}
 
-\section{The Second-order Scheme}
+\section{The Second-Order Scheme}
 \label{sec:second_order_scheme}
 This section develops a second-order extension of the first-order finite-volume scheme introduced in Sections~\ref{sec:fo_semi_discrete}--\ref{sec:density_dissipation}. The mass flux is defined by \eqref{eq:mass_flux}, the momentum flux is upwinded according to the sign of the mass flux, and the source term is given by \eqref{eq:source}. Relative to the first-order formulation, three modifications are introduced: (i) the interface density and the upwinded velocity are evaluated from reconstructed edge states; (ii) the coefficient associated with the density dissipation is scaled as $\bigO(\Dlx^2)$; and (iii) temporal discretisation is performed using a second-order IMEX Runge--Kutta method.
 
@@ -689,7 +689,7 @@ Here, the minmod function is defined as
         0, & \text{otherwise.}
     \end{cases}
 \end{equation*}
-Setting $\sigma_i \equiv 0$ reduces the reconstruction to a first-order (piecewise constant) scheme. For convergence studies on smooth solutions, we instead employ the unlimited centred slope $\sigma_i = (w_{\ip} - w_{\im})/(2\Dlx)$.
+Setting $\sigma_i \equiv 0$ reduces the reconstruction to a first-order (piecewise-constant) scheme. For convergence studies on smooth solutions, we instead employ the unlimited centred slope $\sigma_i = (w_{\ip} - w_{\im})/(2\Dlx)$.
 
 With the reconstructed states \eqref{eq:so_states}, the interface density and the numerical fluxes are defined by
 \begin{align}
@@ -717,7 +717,7 @@ The next lemma replaces the identity \eqref{eq:upwind_identity} of the first-ord
     where $K_j$ denotes the upwind cell, i.e.\ $j = i$ if $F_e \geq 0$ and $j = i+1$ otherwise. The minmod function returns either zero or the one of the two differences adjacent to the cell $K_j$ that has the smaller modulus, and $\delta u_e$ is one of these two differences. Hence $\Dlx\, \sigma_j$ lies between $0$ and $\delta u_e$, which gives \eqref{eq:so_upwind_identity}.
 \end{proof}
 
-\subsection{Semi-discrete Scheme and Energy Dissipation}
+\subsection{Semi-Discrete Scheme and Energy Dissipation}
 \label{subsec:so_semi}
 The semi-discrete second-order scheme is \eqref{eq:fo_semi} with the fluxes \eqref{eq:so_F}--\eqref{eq:so_G} and the source term \eqref{eq:source}.
 
@@ -734,7 +734,7 @@ The semi-discrete second-order scheme is \eqref{eq:fo_semi} with the fluxes \eqr
     \end{equation*}
 \end{theorem}
 \begin{proof}
-    We follow the proof of Theorem~\ref{thm:fo_semi_energy}. The potential energy balance holds for any mass flux, the kinetic energy balance for any momentum flux, and Lemma~\ref{lem:source-pair} for any interface density, provided the same $\bar{\rho}_e$ is used in the mass flux and in the source term. The only change is that \eqref{eq:upwind_identity} is replaced by \eqref{eq:so_upwind_identity}.
+    We follow the proof of Theorem~\ref{thm:fo_semi_energy}. The potential-energy balance holds for any mass flux, the kinetic-energy balance for any momentum flux, and Lemma~\ref{lem:source-pair} for any interface density, provided the same $\bar{\rho}_e$ is used in the mass flux and in the source term. The only change is that \eqref{eq:upwind_identity} is replaced by \eqref{eq:so_upwind_identity}.
 \end{proof}
 
 In the subsequent step, we introduce a dissipation $Q_e$ into the mass flux within the semi-discrete formulation, although the underlying semi-discrete scheme does not require additional dissipation to ensure stability. The dissipation parameters are selected so as to preserve the scheme's spatial order of accuracy. Finally, we employ a second-order IMEX Runge--Kutta time-integration method to achieve second-order accuracy in time as well.
@@ -770,7 +770,7 @@ Thus, $\kappa = c_D \Dlx^2$ in place of the first-order choice \eqref{eq:kappa_c
     and the arithmetic average of the two edge contributions in \eqref{eq:source} therefore constitutes a second-order approximation of $-\rho\, \d_x \phi$ at $x_i$.
 \end{proof}
 
-\subsection{Fully Discrete Scheme}
+\subsection{Fully-Discrete Scheme}
 \label{subsec:so_fully}
 The time discretisation uses the ARS(2,2,2) IMEX Runge--Kutta pair \cite{ARS1997Implicit}; see also Section~\ref{subsec:imex_rk}. With
 \begin{equation}
@@ -835,5 +835,5 @@ The time step is the minimum of two bounds. The first one is the positivity boun
 
 \begin{remark}
     \label{rem:so_no_fully_discrete_energy}
-    We do not claim energy stability for the fully discrete second-order scheme. The proofs of Theorems~\ref{thm:fo_fully_energy} and~\ref{thm:fo_dd_energy} absorb the kinetic energy produced by the time step with the help of a lower bound of order one on $\eta_e / \bar{\rho}_e$, whereas the IMEX stages fix this ratio to $\gamma$. In the experiments of Chapter~\ref{sec:numerical_results}, the discrete energy is nevertheless observed to decrease.
+    We do not claim energy stability for the fully-discrete second-order scheme. The proofs of Theorems~\ref{thm:fo_fully_energy} and~\ref{thm:fo_dd_energy} absorb the kinetic energy produced by the time step with the help of a lower bound of order one on $\eta_e / \bar{\rho}_e$, whereas the IMEX stages fix this ratio to $\gamma$. In the experiments of Chapter~\ref{sec:numerical_results}, the discrete energy is nevertheless observed to decrease.
 \end{remark}

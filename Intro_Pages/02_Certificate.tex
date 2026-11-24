@@ -12,6 +12,8 @@ This is to certify that this dissertation entitled {\bf ``\ThesisTitle''}  submi
 
 \vspace{3.5cm}
 
+% TC member signatures: hidden for now. Delete the \iffalse and \fi lines to restore.
+\iffalse
 \noindent
 \begin{minipage}[l]{0.3\textwidth}
 \centering
@@ -35,17 +37,16 @@ This is to certify that this dissertation entitled {\bf ``\ThesisTitle''}  submi
 \end{minipage}
 
 \vspace{4cm}
+\fi
 
-\begin{flushright}
-    \begin{minipage}[c]{0.4\textwidth}
-    \centering
-    \fillin[0.9\linewidth]\\
-    {\large \bf \ProjectSupervisor} \medskip\\
-    {\large Project Supervisor}
-    \end{minipage}
-\end{flushright}
-\vfill
-\noindent\today \\
-Thiruvananthapuram - 695 551
+% Date/place (left) and supervisor signature (right) side by side.
+% Each table row shares one baseline: date level with the name,
+% place level with "Project Supervisor".
+\noindent
+\begin{tabular*}{\textwidth}{@{}l@{\extracolsep{\fill}}c@{}}
+    & \fillin[0.36\textwidth] \\
+    \today & {\large \bf \ProjectSupervisor} \\[1pt]
+    Thiruvananthapuram - 695 551 & {\large Project Supervisor}
+\end{tabular*}
 \vspace{1.5cm}
 \cleardoublepage

@@ -1,25 +1,17 @@
 %~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~%
 %	                                     ABSTRACT   	                                  %
 %~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~%
-\begin{flushleft} % This section is not essential for the abstract
-    \setlength{\parskip}{0pt}
-        %\bigskip
-    {\centering{{\Large{\bf{ABSTRACT}}}} \par}
-    \medskip
-    \vspace{6pt}
-    \hrule \vspace{0.4cm}
-		  Student Name:	 \textbf{\ThesisAuthor}	\hfill Reg. No.: \textbf{\RegNumber} \\
-		Degree:  \textbf{\DegreeDisplay} \hfill Dept.:  \textbf{School of \Department} \\
-		Thesis Title: \textbf{\ThesisTitle}\\
-		Thesis Supervisor:  \textbf{\ProjectSupervisor}\\
-		Date of thesis submission: \textbf{{ \today}\\[0.4cm] }
-	\hrule \vspace{1.5cm} 
-\end{flushleft}
+\begin{center}
+{\Large{\bf{ABSTRACT}}}
+\end{center}
+
 \noindent
-The main aim of the project \ldots
+The Euler--Poisson--Boltzmann (EPB) system describes the ions of a plasma by the pressureless equations of gas dynamics, subject to an electrostatic force. The potential solves a non-linear Poisson equation in which the electron density is given by the Boltzmann relation. In scaled form, the model contains the scaled Debye length $\lambda$, which may vary by orders of magnitude from one part of the domain to another. As $\lambda \to 0$, the EPB system formally reduces to the isothermal compressible Euler (ICE) model. Standard explicit schemes must resolve the Debye length, i.e.\ $\Dlt, \Dlx = \bigO(\lambda)$, which is too expensive in this quasineutral regime.
 
-\vspace{4cm}
+In this thesis we construct and analyse two collocated finite-volume schemes for the EPB system in one space dimension, one of first order and one of second order. The schemes are designed to keep the ion density positive, to dissipate a discrete total energy and to be asymptotic preserving, i.e.\ their time step does not depend on $\lambda$ and they reduce to a consistent discretisation of the ICE model as $\lambda \to 0$. The numerical fluxes and the source term are chosen so that the energy balance of the continuous model carries over to the discrete level. As a result, both schemes dissipate energy in semi-discrete form without any stabilisation.
 
-{\large \textbf{Keywords: }}\par{\Large \ThesisKeywords}
+For the fully-discrete first-order scheme, an implicit potential dissipation in the mass flux gives positivity and energy stability under a CFL condition. A linearised analysis shows that this scheme develops grid-scale oscillations in the density when the mesh resolves the Debye length. We remove them with an implicit density dissipation, which also gives a bound on the net charge in terms of $\lambda^2$. The second-order scheme combines a piecewise linear reconstruction, a density dissipation of size $\bigO(\Dlx^2)$ and the ARS(2,2,2) IMEX Runge--Kutta method, and its energy dissipation is proved at the semi-discrete level. In both schemes, the implicit step reduces to a uniquely solvable elliptic problem for the potential, also in the limit $\lambda \to 0$.
+
+Numerical experiments in the dispersive and the quasineutral regimes confirm these properties. The first- and second-order schemes converge with order one and two, respectively, and the rates are not affected by the quasineutral limit. The residual of the quasineutral relation $e^{\phi} = \rho$ behaves like $\bigO(\lambda^2)$, and the number of Newton iterations per time step does not grow as $\lambda$ decreases. The density stays positive as shown numerically by two test cases with densities close to zero. In three of the test cases, the first-order scheme with potential dissipation breaks down, while the density-dissipation schemes are able to compute the solution. After an ion-acoustic soliton has crossed the periodic domain twice, the second-order scheme keeps $98\%$ of its peak density, against $84\%$ and $72\%$ for the two first-order schemes showing superiority of the second-order scheme.
 
 \cleardoublepage

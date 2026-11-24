@@ -1,19 +1,21 @@
-\chapter{Finite Volume Framework}
+\chapter{Finite-Volume Framework}
 \label{sec:finite_volume_framework}
 
-This chapter is dedicated to the numerical methods used to approximate the evolution of 
-compressible gases given by Euler equations. Further chapters will deal with applying this methodology to the Euler-Poisson-Boltzmann (EPB) system describing evolution of plasma. A good approximation of the continuous equations has to preserve their properties 
-also on the discrete level. Since integral formulation of the considered homogeneous equations have the conservation property, the finite volume (FV) framework provides a fitting discretization framework which naturally leads to methods in conservation form.
+\section{Introduction}
+\label{sec:introduction_chap2}
 
-The numerical methods based on the FV framework discussed in this chapter are taken from the text-books by Bouchut \cite{F2004nonlinear}, Leveque \cite{R2002finite} and Toro \cite{E2009riemann}. First we give a brief derivation of the general form of conservative schemes in one space dimension in the
-FV framework, continued by the Godunov scheme based on exact Riemann solvers and Godunov-type schemes based on approximate Riemann solvers. Subsequent we give a brief review on the MUSCL
-approach to obtain a scheme that is second order accurate in space based on a first order FV scheme. Concerning the numerical treatment of the time derivatives, we give examples of second order explicit time integration schemes and motivate the use of an implicit-explicit (IMEX) approach when considering the Euler equations for small Mach numbers. The chapter is completed by addressing Godunov type schemes for hyperbolic problems with source terms as arising in the case of the Euler equations with a gravitational potential. Now we instroduce mesh and corresponding discrete unknowns employed in the finite-volumn formulation.
+This chapter is dedicated to the numerical methods used to approximate the evolution of 
+compressible gases given by Euler equations. Further chapters will deal with applying this methodology to the Euler--Poisson--Boltzmann (EPB) system describing evolution of plasma. A good approximation of the continuous equations has to preserve their properties 
+also on the discrete level. Since integral formulation of the considered homogeneous equations have the conservation property, the finite-volume (FV) framework provides a fitting discretization framework which naturally leads to methods in conservation form. The numerical methods based on the FV framework discussed in this chapter are taken from the text-books by Bouchut \cite{F2004nonlinear}, Leveque \cite{R2002finite} and Toro \cite{E2009riemann}.
+
+The chapter is organized as follows. In Section~\ref{sec:mesh_unknowns} we introduce the mesh, the discrete unknowns and the discrete differential operators, together with their properties and the interface quantities, such as the logarithmic and the harmonic mean, which are used throughout the thesis. Section~\ref{sub:fo-fvm} derives the general form of conservative first-order finite-volume schemes for hyperbolic conservation laws in one space dimension and recalls the Lax--Wendroff theorem. It continues with Godunov's scheme, based on exact Riemann solvers, in Section~\ref{subsec:godunov}, and with Godunov type schemes, based on approximate Riemann solvers, in Section~\ref{subsec:godunov_type}. In Section~\ref{sec:second_order} the MUSCL approach is used to obtain a scheme that is second-order accurate in space, with piecewise linear reconstructions and the minmod limiter. Finally, Section~\ref{sec:time_integration} treats the time integration: explicit Runge--Kutta methods for non-stiff problems, the IMEX Euler scheme for stiff problems, and the ARS(2,2,2) IMEX Runge--Kutta scheme of Section~\ref{subsec:imex_rk}, which is used for the second-order scheme in Chapter~\ref{sec:ap_schemes}.
 
 \section{Mesh and Unknowns}
 \label{sec:mesh_unknowns}
+
 This section describes the computational mesh, the corresponding discrete unknowns, and the discrete differential operators employed in the finite-volume formulation. For clarity and brevity, the presentation is restricted to the one-dimensional setting.
 
-Let the periodic interval $\T$ be discretized into $N$ uniform cells $K_i = [x_\imh, x_\iph]$ of size $\Dlx$, with associated cell centers $x_i$. Denote by $\cM = \{K_i\}$ the resulting mesh and by $\cE$ the set of cell interfaces (edges), indexed by $e=\iph$. The discrete unknowns $\rho_i$, $u_i$, and $\phi_i$ are taken as approximations of the cell averages of $\rho$, $u$, and $\phi$, respectively, and are collocated at the cell centers $x_i$. We further introduce $L_{\cM}$ and $H_{\cE}$ as the spaces of piecewise constant functions on $\cM$ and $\cE$, respectively, equipped with the discrete inner products
+Let the periodic interval $\T$ be discretized into $N$ uniform cells $K_i = [x_\imh, x_\iph]$ of size $\Dlx$, with associated cell centers $x_i$. Denote by $\cM = \{K_i\}$ the resulting mesh and by $\cE$ the set of cell interfaces (edges), indexed by $e=\iph$. The discrete unknowns $\rho_i$, $u_i$, and $\phi_i$ are taken as approximations of the cell averages of $\rho$, $u$, and $\phi$, respectively, and are collocated at the cell centers $x_i$. We further introduce $L_{\cM}$ and $H_{\cE}$ as the spaces of piecewise-constant functions on $\cM$ and $\cE$, respectively, equipped with the discrete inner products
 \begin{equation}
     \label{eq:discrete_inner_prod}
     (p,q)_{\cM} = \sum_i \Dlx\, p_i q_i, \quad (v,w)_{\cE} = \sum_e \Dlx\, v_e w_e.
@@ -122,8 +124,8 @@ For a cell $K_i$, we write $\cN(i) = \{\imh, \iph\}$ for its edges, $\mathrm{nb}
 \end{equation}
 for the mass flux out of cell $i$ through $e$, so that all edges of a cell may be treated symmetrically. 
 
-Now, we present general framework for finite volume method for 1D conservation laws. 
-\section{First Order finite volume schmes for conservation laws}
+Now, we present general framework for finite-volume method for 1D conservation laws. 
+\section{First-Order Finite-Volume Schemes for Conservation Laws}
 \label{sub:fo-fvm}
 We cosider the following one dimensional (1D) initial value problem for a system of hyperbolic conservation laws
 \begin{equation}
@@ -135,7 +137,7 @@ We cosider the following one dimensional (1D) initial value problem for a system
 \end{equation}
 where $U : \R \times \R^+ \mapsto \Omega \subset \R^k$ is the vector of conserved variable, $F : \Omega \to \R^k$ the flux function. The set $\Omega$ denotes the set of admissible states.
 
-The first step towards a numerical scheme is the discretization of the computational domain $I \subset \R$ which is given by an internal in 1D. Throughout, this work we will consider a cartesian mesh with a uniform grid size $\Dlx$. In this spirit, the interval $I$ is subdivided into $N$ grid cells $C_i = (x_{\imh}, x_{\iph})$ of length $\Dlx$ with the cell center $x_i = i\Dlx$ for $i = 1, \dots, N$. The time line $\R^+$ is discretized as $t^{n+1} = t^n +\Dlt$ where the time increment $\Dlt$ is variable and can underlie a stability restriction.
+The first step towards a numerical scheme is the discretization of the computational domain $I \subset \R$ which is given by an interval in 1D. Throughout, this work we will consider a cartesian mesh with a uniform grid size $\Dlx$. In this spirit, the interval $I$ is subdivided into $N$ grid cells $C_i = (x_{\imh}, x_{\iph})$ of length $\Dlx$ with the cell center $x_i = i\Dlx$ for $i = 1, \dots, N$. The time line $\R^+$ is discretized as $t^{n+1} = t^n +\Dlt$ where the time increment $\Dlt$ is variable and can underlie a stability restriction.
 
 
 
@@ -144,7 +146,7 @@ As the name finite volume indicates, the solution of \eqref{eq:conservation_law}
     \label{eq:cell_avg}
     U^n_i \approx \frac{1}{\Dlx} \int_{C_i} U(x,t^n) \dx.
 \end{equation}
-This results in a piecewise constant approximation at time $t^n$ as illustrated in Fig.~\ref{fig:fv_discretization}.
+This results in a piecewise-constant approximation at time $t^n$ as illustrated in Fig.~\ref{fig:fv_discretization}.
 \begin{figure}[htbp]
     \centering
     \begin{tikzpicture}[x=1.4cm, y=1.1cm]
@@ -174,7 +176,7 @@ This results in a piecewise constant approximation at time $t^n$ as illustrated 
                               5/{x_{\iph}}, 6.25/{x_{\ip}}, 7.5/{x_{i+\frac{3}{2}}}}
             \node[anchor=base] at (\xl,-0.65) {\large $\lab$};
     \end{tikzpicture}
-    \caption{Finite volume discretization.}
+    \caption{Finite-volume discretization.}
     \label{fig:fv_discretization}
 \end{figure}
 To obtain the update $U_i^{n+1}$ at the next time level $t^{n+1}$ from known cell averages $U_i^n$ at the previous time step, let us look at the average of the IVP \eqref{eq:conservation_law}. Assuming $U$ sufficiently smooth on $(t^n, t^{n+1}],$ we integrate \eqref{eq:conservation_law} on $C_i \times (t^n, t^{n+1}]$ which yields
@@ -199,7 +201,7 @@ Inserting this definition into \eqref{eq:fv_update_exact}, the state $U^{n+1}$ c
     \label{eq:fv_scheme}
     U^{n+1}_i = U^n_i - \frac{\Dlt}{\Dlx}\bigl(\cF^{\Delta}_{\iph} - \cF^{\Delta}_{\imh}\bigr), \quad \text{where} \quad U^0_i \approx \frac{1}{\Dlx} \int_{C_i} U^0(x) \dx.
 \end{equation}
-An explicit explicit scheme can be obtained, when the numerical flux $\cF^{\Delta}_{\iph}$ is given in dependence of data at the previous time step only. For a first order approximation it suffices to base the numerical flux at the interface $x_{\iph}$ on the direct neighbours $U^n_i, U^{n}_{i+1}$ and we can write $\cF^\Delta_{\iph}$ as a function of these values given by $\cF^\Delta_{\iph} = \cF(U^n_i, U^n_{i+1})$. The explicit scheme is then given by
+An explicit explicit scheme can be obtained, when the numerical flux $\cF^{\Delta}_{\iph}$ is given in dependence of data at the previous time step only. For a first-order approximation it suffices to base the numerical flux at the interface $x_{\iph}$ on the direct neighbours $U^n_i, U^{n}_{i+1}$ and we can write $\cF^\Delta_{\iph}$ as a function of these values given by $\cF^\Delta_{\iph} = \cF(U^n_i, U^n_{i+1})$. The explicit scheme is then given by
 \begin{equation}
     \label{eq:update_conservative}
     U^{n+1}_i = U^n_i - \frac{\Dlt}{\Dlx} (\cF(U^n_{i}, U^n_{i+1}) - \cF(U^n_{i-1}, U^n_i)).
@@ -250,7 +252,7 @@ A method, that can be written in the form of \eqref{eq:update_conservative} is s
     \caption{Discretization of the computational domain with ghost cells.}
     \label{fig:ghost_cells}
 \end{figure}
-Due to the telescope sum, the flux terms cancel out and only the fluxes over the boundaries remain. To obtain a scheme that is conservative on the whole computational domain $I = [x_1/2, \dots, x_{N+1/2}]$, the choice of boundary condition is important. To simplify the notation, we introduce ghost cells to extend the computational domain as depicted in Fig.~\ref{fig:ghost_cells}. In the fully discrete scheme \eqref{eq:update_conservative}, the fluxes at the boundaries depend on the ghost cells $U_0$ at the left and on $U_{N+1}$ at the right boundary. Those are set according
+Due to the telescope sum, the flux terms cancel out and only the fluxes over the boundaries remain. To obtain a scheme that is conservative on the whole computational domain $I = [x_1/2, \dots, x_{N+1/2}]$, the choice of boundary condition is important. To simplify the notation, we introduce ghost cells to extend the computational domain as depicted in Fig.~\ref{fig:ghost_cells}. In the fully-discrete scheme \eqref{eq:update_conservative}, the fluxes at the boundaries depend on the ghost cells $U_0$ at the left and on $U_{N+1}$ at the right boundary. Those are set according
 to the chosen boundary condition. Throughout the thesis, the  following boundary conditions are used
 \begin{itemize}
     \item \textbf{Periodic} boundary conditions: Due to the periodicity, we have $U_0 = U_N$ and $U_{N+1} = U_1$ which means that in the update \eqref{eq:update_conservative}, the fluxes at the boundaries coincide and the simualated quantities are conserved on the computational domain.
@@ -300,9 +302,9 @@ The convergence rates between two consecutive grids are then computed as
 
 The Lax-Wendrof Theorem does not ensure that the obtained weak solution is an admissible weak solution. To rule out entropy violating numerical solutions, it is required to be consistent with the entropy condition.
 
-\subsection{Godunov's scheme}
+\subsection{Godunov's Scheme}
 \label{subsec:godunov}
-Looking at the piecewise constant solution given by the cell averages $U_i$ for $i = 1, \dots, N$, depicted in Fig.~\ref{fig:fv_discretization}, we see that a local Riemann problem arises at each interface
+Looking at the piecewise-constant solution given by the cell averages $U_i$ for $i = 1, \dots, N$, depicted in Fig.~\ref{fig:fv_discretization}, we see that a local Riemann problem arises at each interface
 \begin{equation}
     \label{eq:local_riemann}
     \begin{cases}
@@ -313,7 +315,7 @@ Looking at the piecewise constant solution given by the cell averages $U_i$ for 
         \end{cases}
     \end{cases}
 \end{equation}
-The basis of the (exact) Godunov scheme is the assumption that a solution of the Riemann problem \eqref{eq:local_riemann} exists and that it can be given analytically in an explicit or implicit expression. In general, the scheme can be divided into three parts, also known as the Reconstruct-Evolve-Average (REA) algorithm. In the \emph{reconstruction} step, a piecewise polynomial function $\widetilde{U}(x,t^n)$ is defined from the cell averages at time $t^n$. For a first order scheme, Godunov proposed to use the cell average value on each grid cell, that is $\widetilde{U}(x,t^n) = U^n_i$ for $x \in (x_{\imh}, x_{\iph})$. In the \emph{evolution} step, the local Riemann problems \eqref{eq:local_riemann} are solved exactly. The solution $\widetilde{U}(x,t^{n+1})$ at the next time step $t^{n+1} = t^n + \Dlt$ is piecewise defined by the local Riemann solutions $\cU_{\iph}\left(\frac{x - x_{\iph}}{t - t^n}; U^n_i, U^n_{\ip}\right)$ at $t = t^{n+1}$ on $x \in (x_i, x_{\ip})$ for $i = 1, \dots, N$. To ensure that the Riemann solutions do not interact, the waves from adjacent Riemann problems must travel a distance of at most $\Dlx/2$. This can be achieved by adjusting the time increment $\Dlt$ for the local Riemann problems at the interfaces $x_{\imh}, x_{\iph}$, as depicted in Fig.~\ref{fig:cfl_godunov}. The CFL restriction for Godunov's scheme is thus given by
+The basis of the (exact) Godunov scheme is the assumption that a solution of the Riemann problem \eqref{eq:local_riemann} exists and that it can be given analytically in an explicit or implicit expression. In general, the scheme can be divided into three parts, also known as the Reconstruct-Evolve-Average (REA) algorithm. In the \emph{reconstruction} step, a piecewise polynomial function $\widetilde{U}(x,t^n)$ is defined from the cell averages at time $t^n$. For a first-order scheme, Godunov proposed to use the cell average value on each grid cell, that is $\widetilde{U}(x,t^n) = U^n_i$ for $x \in (x_{\imh}, x_{\iph})$. In the \emph{evolution} step, the local Riemann problems \eqref{eq:local_riemann} are solved exactly. The solution $\widetilde{U}(x,t^{n+1})$ at the next time step $t^{n+1} = t^n + \Dlt$ is piecewise defined by the local Riemann solutions $\cU_{\iph}\left(\frac{x - x_{\iph}}{t - t^n}; U^n_i, U^n_{\ip}\right)$ at $t = t^{n+1}$ on $x \in (x_i, x_{\ip})$ for $i = 1, \dots, N$. To ensure that the Riemann solutions do not interact, the waves from adjacent Riemann problems must travel a distance of at most $\Dlx/2$. This can be achieved by adjusting the time increment $\Dlt$ for the local Riemann problems at the interfaces $x_{\imh}, x_{\iph}$, as depicted in Fig.~\ref{fig:cfl_godunov}. The CFL restriction for Godunov's scheme is thus given by
 \begin{equation}
     \label{eq:cfl_godunov}
     \Dlt \leq \frac{1}{2} \frac{\Dlx}{\lambda_{\textup{max}}},
@@ -428,7 +430,7 @@ To obtain \eqref{eq:godunov_update}, we have used that the Riemann solutions $\c
 
 The update \eqref{eq:godunov_update} in conservation form is also known as the second formulation of Godunov's method, and it is easy to apply in practice. In addition, since the Riemann solutions are only evaluated at the interfaces, the quite restrictive CFL condition \eqref{eq:cfl_godunov} can be relaxed to allow the incoming waves to travel up to the whole distance $\Dlx$.
 
-\subsection{Godunov type scheme}
+\subsection{Godunov Type Scheme}
 \label{subsec:godunov_type}
 In practice, calculating the exact Riemann solution can be very complicated and computationally inefficient, as in the case of the Euler equations where the pressure is given by an implicit relation. Therefore, in \emph{Godunov type} schemes, the exact Riemann solution is replaced by an approximation. Like Godunov's scheme, schemes of Godunov type have to be consistent with the original conservation law. Therefore, an \emph{approximate Riemann solver} $U_{\cR}(x/t; U_i, U_{\ip})$ has to satisfy
 \begin{equation}
@@ -512,16 +514,16 @@ Both flux definitions are consistent, and as soon as the integral consistency co
     \cF(U_i, U_{\ip}) = \overline{\cF}(U_i, U_{\ip}).
 \end{equation}
 
-Finding approximate Riemann solvers is still an active field of research. A well-known example is the HLL scheme, which was developed by Harten, Lax and van Leer \cite{HLL1983upstream}. It is based on an approximate Riemann solver with a simplified wave structure that consists only of the slowest and fastest wave speeds arising in the Riemann fan. This means that an expression for only one intermediate state has to be found. Consequently, when looking at the Euler equations, the acoustic waves have a reasonable resolution, whereas the contact wave in between is quite diffusive. To correct this, a modification called the HLLC scheme was proposed \cite{TSS1994restoration}, which reintroduces the contact wave into the approximate Riemann solver. This generates two unknown intermediate states and is thus closer to the true wave structure. The intermediate states can be determined by using additional knowledge of the Riemann invariants across the middle wave, allowing for a better description of the contact wave. See \cite{T2019HLLC} for a short review of HLLC schemes for different conservation and balance laws.
+Finding approximate Riemann solvers is still an active field of research. A well-known example is the HLL scheme, which was developed by Harten, Lax and van Leer \cite{HLL1983upstream}. It is based on an approximate Riemann solver with a simplified wave structure that consists only of the slowest and fastest wave speeds arising in the Riemann fan. This means that an expression for only one intermediate state has to be found. Consequently, when looking at the Euler equations, the acoustic waves have a reasonable resolution, whereas the contact wave in between is quite diffusive. To correct this, a modification called the HLLC scheme was proposed \cite{TSS1994restoration}, which reintroduces the contact wave into the approximate Riemann solver. This generates two unknown intermediate states and is thus closer to the true wave structure. The intermediate states can be determined by using additional knowledge of the Riemann invariants across the middle wave, allowing for a better description of the contact wave. We refer to \cite{T2019HLLC} for a short review of HLLC schemes for different conservation and balance laws.
 
-\section{Second order reconstructions}
+\section{Second-Order Extension}
 \label{sec:second_order}
-Godunov's and the Godunov type schemes developed in the previous sections are first order accurate. In space, this is mainly connected to the fact that, in the reconstruction step of the REA algorithm, the piecewise polynomial function $\widetilde{U}(x,t^n) = \widetilde{U}^n(x)$ coincides with the constant cell average $U^n_i$ on cell $C_i$, which is a conservative first order reconstruction. To ensure the conservation property of the scheme, the reconstructed piecewise polynomial function $\widetilde{U}^n(x)$ has to be conservative, that is
+Godunov's and the Godunov type schemes developed in the previous sections are first-order accurate. In space, this is mainly connected to the fact that, in the reconstruction step of the REA algorithm, the piecewise polynomial function $\widetilde{U}(x,t^n) = \widetilde{U}^n(x)$ coincides with the constant cell average $U^n_i$ on cell $C_i$, which is a conservative first-order reconstruction. To ensure the conservation property of the scheme, the reconstructed piecewise polynomial function $\widetilde{U}^n(x)$ has to be conservative, that is
 \begin{equation}
     \label{eq:conservative_reconstruction}
     \frac{1}{\Dlx} \int_{C_i} \widetilde{U}^n(x) \dx = U^n_i.
 \end{equation}
-To find a good second order reconstruction, we follow, for simplicity in one dimension, the MUSCL approach (Monotonic Upstream-centred Scheme for Conservation Laws) \cite{vL1979towards}. The MUSCL approach can be straightforwardly extended to multiple dimensions using the notion of split dimensional Riemann problems and applying the reconstruction along each direction separately. The stencil is the same as for the first order scheme and is depicted in Fig.~\ref{fig:stencil_1d}.
+To find a good second-order reconstruction, we follow, for simplicity in one dimension, the MUSCL approach (Monotonic Upstream-centred Scheme for Conservation Laws) \cite{vL1979towards}. The MUSCL approach can be straightforwardly extended to multiple dimensions using the notion of split dimensional Riemann problems and applying the reconstruction along each direction separately. The stencil is the same as for the first-order scheme and is depicted in Fig.~\ref{fig:stencil_1d}.
 \begin{figure}[htbp]
     \centering
     \begin{tikzpicture}[x=2.4cm, y=2.4cm]
@@ -575,12 +577,12 @@ which has the conservation property \eqref{eq:conservative_reconstruction} indep
     \label{eq:interface_values}
     U^+_{\imh} = U^n_i - \sigma_i \frac{\Dlx}{2} \quad \text{and} \quad U^-_{\iph} = U^n_i + \sigma_i \frac{\Dlx}{2}.
 \end{equation}
-Since the slopes $\sigma_i$ are a first order approximation of $\d_x U(x,t^n)$ of the true solution, we find with a Taylor expansion
+Since the slopes $\sigma_i$ are a first-order approximation of $\d_x U(x,t^n)$ of the true solution, we find with a Taylor expansion
 \begin{equation}
     \label{eq:interface_values_accuracy}
     U^+_{\imh} = U(x_{\imh}, t^n) + \bigO(\Dlx^2) \quad \text{and} \quad U^-_{\iph} = U(x_{\iph}, t^n) + \bigO(\Dlx^2).
 \end{equation}
-This means that the interface values obtained by the reconstruction \eqref{eq:muscl_linear} are second order accurate. The Riemann problem that has to be solved is now based on the left and right inner interface values
+This means that the interface values obtained by the reconstruction \eqref{eq:muscl_linear} are second-order accurate. The Riemann problem that has to be solved is now based on the left and right inner interface values
 \begin{equation}
     \label{eq:riemann_reconstructed}
     \begin{cases}
@@ -596,7 +598,7 @@ A Godunov type scheme for a numerical flux $\cF$, based on an approximate Rieman
     \label{eq:second_order_scheme}
     U^{n+1}_i = U^n_i - \frac{\Dlt}{\Dlx}\left(\cF\left(U^-_{\iph}, U^+_{\iph}\right) - \cF\left(U^-_{\imh}, U^+_{\imh}\right)\right).
 \end{equation}
-The scheme is second order accurate in space and only first order accurate in time.
+The scheme is second-order accurate in space and only first-order accurate in time.
 To completely determine the linear function $\widetilde{U}^n(x)$, we need to find the slopes $\sigma_i$. Therefore, we define the left and right slopes on cell $C_i$ as
 \begin{equation}
     \label{eq:left_right_slopes}
@@ -622,7 +624,7 @@ which yield a centred three point stencil. Unfortunately, both choices are known
         0 & \text{otherwise}.
     \end{cases}
 \end{equation}
-The minmod function is only one possibility to achieve an explicit, oscillation-free second order scheme.
+The minmod function is only one possibility to achieve an explicit, oscillation-free second-order scheme.
 
 Reconstructions using centred slopes \eqref{eq:centred_slopes} and minmod slopes \eqref{eq:minmod} are compared in Fig.~\ref{fig:centred_vs_minmod}. We see from the definition \eqref{eq:minmod} that using minmod slopes preserves the minimum and maximum of the cell average values over the computational domain by setting the slope $\sigma_i$ to zero whenever the signs of the left and right slopes $\sigma_L, \sigma_R$ on cell $C_i$ differ. This leads to a reduction of the order near maxima or minima. In contrast, the interface values reconstructed with centred slopes under- and overshoot the minimum and maximum of the numerical solution. This becomes problematic when an upper or lower bound of certain variables has to be preserved by the scheme.
 \begin{figure}[htbp]
@@ -675,7 +677,7 @@ Reconstructions using centred slopes \eqref{eq:centred_slopes} and minmod slopes
                               4/{x_{\iph}}, 5/{x_{\ip}}, 6/{x_{i+\frac{3}{2}}}}
             \node[anchor=base] at (\xl,-0.6) {$\lab$};
     \end{tikzpicture}
-    \caption{Second order reconstruction of interface values; red: minmod slopes, black: centred slopes. The reconstruction with centred slopes overshoots the maximum value $U^n_{\im}$ and undershoots the minimum $U^n_{\ip}$, whereas the maximum and minimum values are preserved by the reconstruction using the minmod limiter.}
+    \caption{Second-order reconstruction of interface values; red: minmod slopes, black: centred slopes. The reconstruction with centred slopes overshoots the maximum value $U^n_{\im}$ and undershoots the minimum $U^n_{\ip}$, whereas the maximum and minimum values are preserved by the reconstruction using the minmod limiter.}
     \label{fig:centred_vs_minmod}
 \end{figure}
 
@@ -686,9 +688,9 @@ In the context of the EPB model \eqref{eq:epb_mass_scaled}--\eqref{eq:epb_poisso
 \end{equation}
 is a \emph{convex invariant domain}. This means that if $U^0(x) \in \Omega_{\textup{phy}}$, then it follows that $U(x,t) \in \Omega_{\textup{phy}}$ for all $x \in I \subset \R$, $t > 0$. A numerical scheme preserves the convex invariant domain $\Omega_{\textup{phy}}$ if $U^n_i \in \Omega_{\textup{phy}}$ implies $U^{n+1}_i \in \Omega_{\textup{phy}}$ for all $i = 1, \dots, N$ under some CFL condition.
 
-\section{Time integration methods}
+\section{Time Integration}
 \label{sec:time_integration}
-So far, we have focused on the spatial accuracy of the numerical scheme. To extend the scheme \eqref{eq:second_order_scheme} to second order accuracy in time, we can use time integration concepts from the theory of ordinary differential equations (ODEs). Therefore, we integrate the conservation law \eqref{eq:conservation_law} on cell $C_i$ and write it as a system of ODEs in time
+So far, we have focused on the spatial accuracy of the numerical scheme. To extend the scheme \eqref{eq:second_order_scheme} to second-order accuracy in time, we can use time-integration concepts from the theory of ordinary differential equations (ODEs). Therefore, we integrate the conservation law \eqref{eq:conservation_law} on cell $C_i$ and write it as a system of ODEs in time
 \begin{equation}
     \label{eq:semi_discrete_ode}
     \d_t U_i(t) = -\cL_i\bigl(U(t)\bigr).
@@ -697,9 +699,9 @@ with
 \begin{equation*}
     U_i(t) \approx \frac{1}{\Dlx} \int_{C_i} U(x,t) \dx \quad \text{and} \quad \cL_i\bigl(U(t)\bigr) \approx \frac{1}{\Dlx}\Bigl(F\bigl(U(x_{\iph},t)\bigr) - F\bigl(U(x_{\imh},t)\bigr)\Bigr).
 \end{equation*}
-Depending on the properties of the right hand side function $\cL_i$, which contains the flux function, explicit, implicit or implicit-explicit (IMEX) numerical time integrators can be applied.
+Depending on the properties of the right-hand side function $\cL_i$, which contains the flux function, explicit, implicit or implicit-explicit (IMEX) numerical time integrators can be applied.
 
-A popular choice to solve \eqref{eq:semi_discrete_ode} with a non-stiff right hand side are explicit Runge--Kutta (RK) methods, since they are available for high orders and are easily applicable. For a second order scheme, the Heun method is widely used. It belongs to the class of predictor-corrector methods. To evolve data from $t^n$ to $t^n + \Dlt$, the solution is predicted using a forward Euler scheme \eqref{eq:fv_scheme} and then corrected using the trapezoidal rule. In total, it is given by
+A popular choice to solve \eqref{eq:semi_discrete_ode} with a non-stiff right-hand side are explicit Runge--Kutta (RK) methods, since they are available for high orders and are easily applicable. For a second-order scheme, the Heun method is widely used. It belongs to the class of predictor-corrector methods. To evolve data from $t^n$ to $t^n + \Dlt$, the solution is predicted using a forward Euler scheme \eqref{eq:fv_scheme} and then corrected using the trapezoidal rule. In total, it is given by
 \begin{equation}
     \label{eq:heun}
     \begin{split}
@@ -708,7 +710,7 @@ A popular choice to solve \eqref{eq:semi_discrete_ode} with a non-stiff right ha
         U^{n+1}_i &= \frac{1}{2}\left(U^n_i + U^{(2)}_i\right).
     \end{split}
 \end{equation}
-The time step $\Dlt$ is determined by the CFL condition of the first Euler step when computing $U^{(1)}_i$. When computing the second stage $U^{(2)}$, the CFL condition is not necessarily fulfilled. A modification of the Heun method which allows different time increments for each Euler step was proposed in \cite{ABF2019numerical}. It is also second order accurate and given by
+The time step $\Dlt$ is determined by the CFL condition of the first Euler step when computing $U^{(1)}_i$. When computing the second stage $U^{(2)}$, the CFL condition is not necessarily fulfilled. A modification of the Heun method which allows different time increments for each Euler step was proposed in \cite{ABF2019numerical}. It is also second-order accurate and given by
 \begin{equation}
     \label{eq:modified_heun}
     \begin{split}
@@ -736,16 +738,16 @@ where $\tilde{c}$ is a positive constant, independent of $\lambda$, would be suf
     \label{eq:imex_split}
     \d_t U_i(t) = -\cL^{\textup{ex}}_i\bigl(U(t)\bigr) - \cL^{\textup{im}}_i\bigl(U(t)\bigr).
 \end{equation}
-A first order scheme consisting of a forward and a backward Euler step is given by
+A first-order scheme consisting of a forward and a backward Euler step is given by
 \begin{equation}
     \label{eq:imex_euler}
     U^{n+1}_i = U^n_i - \Dlt\, \cL^{\textup{ex}}_i\left(U^n\right) - \Dlt\, \cL^{\textup{im}}_i\left(U^{n+1}\right).
 \end{equation}
 The CFL condition associated with the IMEX scheme \eqref{eq:imex_euler} is based on the fastest wave speeds associated with $\cL^{\textup{ex}}_i$. To obtain a CFL condition independent of $\lambda$ for the EPB model, the terms associated with the stiff electrostatic coupling at the scale of the Debye length have to be treated implicitly. The main challenge consists in identifying those terms while avoiding the solution of a non-linear implicit system for the full state at the same time.
 
-\subsection{The ARS(2,2,2) IMEX Runge--Kutta scheme}
+\subsection{The ARS(2,2,2) IMEX Runge--Kutta Scheme}
 \label{subsec:imex_rk}
-The IMEX Euler scheme \eqref{eq:imex_euler} is only first order accurate in time. Higher order is obtained with implicit-explicit Runge--Kutta (IMEX-RK) schemes, which were introduced by Ascher, Ruuth and Spiteri \cite{ARS1997Implicit} and analysed for stiff systems by Pareschi and Russo \cite{PR2000Implicit}. An $s$-stage IMEX-RK scheme for \eqref{eq:imex_split} combines an explicit Runge--Kutta method for $\cL^{\textup{ex}}_i$ with a diagonally implicit Runge--Kutta (DIRK) method for $\cL^{\textup{im}}_i$. For $k = 1, \dots, s$, the stages are
+The IMEX Euler scheme \eqref{eq:imex_euler} is only first-order accurate in time. Higher order is obtained with implicit-explicit Runge--Kutta (IMEX-RK) schemes, which were introduced by Ascher, Ruuth and Spiteri \cite{ARS1997Implicit} and analysed for stiff systems by Pareschi and Russo \cite{PR2000Implicit}. An $s$-stage IMEX-RK scheme for \eqref{eq:imex_split} combines an explicit Runge--Kutta method for $\cL^{\textup{ex}}_i$ with a diagonally implicit Runge--Kutta (DIRK) method for $\cL^{\textup{im}}_i$. For $k = 1, \dots, s$, the stages are
 \begin{equation}
     \label{eq:imex_rk_stages}
     U^{(k)}_i = U^n_i - \Dlt \sum_{j=1}^{k-1} \tilde{a}_{kj}\, \cL^{\textup{ex}}_i\left(U^{(j)}\right) - \Dlt \sum_{j=1}^{k} a_{kj}\, \cL^{\textup{im}}_i\left(U^{(j)}\right),
@@ -769,14 +771,14 @@ The coefficients are collected in a double Butcher tableau
 \end{equation*}
 with $\tilde{A} = (\tilde{a}_{kj})$, $\tilde{a}_{kj} = 0$ for $j \geq k$, and $A = (a_{kj})$, $a_{kj} = 0$ for $j > k$, and with $\tilde{c}_k = \sum_j \tilde{a}_{kj}$, $c_k = \sum_j a_{kj}$. Since $A$ is lower triangular, stage $k$ requires the solution of a single implicit system, for $U^{(k)}$ only, in which $\cL^{\textup{ex}}_i$ enters through the stages that are already known.
 
-The scheme \eqref{eq:imex_rk_stages}--\eqref{eq:imex_rk_update} is first order accurate if $\sum_k \tilde{b}_k = \sum_k b_k = 1$, and second order accurate if in addition \cite{PR2000Implicit}
+The scheme \eqref{eq:imex_rk_stages}--\eqref{eq:imex_rk_update} is first-order accurate if $\sum_k \tilde{b}_k = \sum_k b_k = 1$, and second-order accurate if in addition \cite{PR2000Implicit}
 \begin{equation}
     \label{eq:imex_rk_order2}
     \sum_{k} \tilde{b}_k \tilde{c}_k = \sum_{k} b_k c_k = \frac12, \qquad \sum_{k} \tilde{b}_k c_k = \sum_{k} b_k \tilde{c}_k = \frac12.
 \end{equation}
-The first pair of conditions in \eqref{eq:imex_rk_order2} are the classical second order conditions for each tableau taken separately. The second pair arises from the coupling of the two methods, and holds automatically if $\tilde{c} = c$.
+The first pair of conditions in \eqref{eq:imex_rk_order2} are the classical second-order conditions for each tableau taken separately. The second pair arises from the coupling of the two methods, and holds automatically if $\tilde{c} = c$.
 
-In this thesis, second order accuracy in time is obtained with the ARS(2,2,2) scheme of \cite{ARS1997Implicit}. The three numbers denote the number of stages of the implicit method, the number of stages of the explicit method and the order of the combined scheme. Padding the implicit tableau with a zero first row and column, the explicit (left) and implicit (right) tableaux are
+In this thesis, second-order accuracy in time is obtained with the ARS(2,2,2) scheme of \cite{ARS1997Implicit}. The three numbers denote the number of stages of the implicit method, the number of stages of the explicit method and the order of the combined scheme. Padding the implicit tableau with a zero first row and column, the explicit (left) and implicit (right) tableaux are
 \begin{equation}
     \label{eq:ars222_tableau}
     \begin{array}{c|ccc}
@@ -808,19 +810,19 @@ Numerically, $\gamma \approx 0.2929$ and $\delta = -1/\sqrt{2} \approx -0.7071$.
 \end{equation}
 The scheme has the following properties.
 \begin{enumerate}[label=(\roman*)]
-    \item \emph{Second order accuracy.} Both tableaux share the abscissae $\tilde{c} = c = (0, \gamma, 1)^T$, so that \eqref{eq:imex_rk_order2} reduces to $(1-\delta)\gamma = \tfrac12$ and $(1-\gamma)\gamma + \gamma = \tfrac12$. The first identity is the definition of $\delta$, and the second one holds since $(1-\gamma)^2 = \tfrac12$.
-    \item \emph{L-stable implicit part.} The implicit method is a two-stage, second order DIRK method with the same diagonal entry $\gamma$ in both stages. It is A-stable and stiffly accurate, i.e.\ its weights coincide with the last row of $A$, and therefore L-stable \cite{ARS1997Implicit}. The first stage is trivial, so that one time step requires two implicit solves of the same type.
+    \item \emph{Second-order accuracy.} Both tableaux share the abscissae $\tilde{c} = c = (0, \gamma, 1)^T$, so that \eqref{eq:imex_rk_order2} reduces to $(1-\delta)\gamma = \tfrac12$ and $(1-\gamma)\gamma + \gamma = \tfrac12$. The first identity is the definition of $\delta$, and the second one holds since $(1-\gamma)^2 = \tfrac12$.
+    \item \emph{L-stable implicit part.} The implicit method is a two-stage, second-order DIRK method with the same diagonal entry $\gamma$ in both stages. It is A-stable and stiffly accurate, i.e.\ its weights coincide with the last row of $A$, and therefore L-stable \cite{ARS1997Implicit}. The first stage is trivial, so that one time step requires two implicit solves of the same type.
     \item \emph{The last stage is the update.} In both tableaux the weights coincide with the last row, $\tilde{b}_j = \tilde{a}_{3j}$ and $b_j = a_{3j}$. Hence $U^{n+1}_i = U^{(3)}_i$ and no final quadrature \eqref{eq:imex_rk_update} has to be evaluated. In \cite{ARS1997Implicit}, this class of schemes is recommended for very stiff problems.
-    \item \emph{Stiff limit.} For systems with a stiff relaxation term of size $1/\eps$, it is shown in \cite{PR2000Implicit} that an IMEX-RK scheme with an L-stable implicit part is consistent with the limit equation as $\eps \to 0$: the scheme reduces to the explicit Runge--Kutta method given by the explicit tableau, applied to the limit equation. For ARS(2,2,2) this limiting method is second order accurate.
+    \item \emph{Stiff limit.} For systems with a stiff relaxation term of size $1/\eps$, it is shown in \cite{PR2000Implicit} that an IMEX-RK scheme with an L-stable implicit part is consistent with the limit equation as $\eps \to 0$: the scheme reduces to the explicit Runge--Kutta method given by the explicit tableau, applied to the limit equation. For ARS(2,2,2) this limiting method is second-order accurate.
 \end{enumerate}
 Property (iv) is the mechanism behind the asymptotic preserving property that we require from a scheme for the EPB model in the quasineutral limit $\lambda \to 0$, and it motivates the choice of an L-stable and stiffly accurate implicit part. The result of \cite{PR2000Implicit} is however proven for relaxation systems, so that the asymptotic preserving property of a scheme for the EPB model has to be verified for the scheme itself.
 
 \begin{remark}
-    The accuracy analysis of \cite{PR2000Implicit} shows that ARS(2,2,2) is second order accurate for $\eps = \bigO(1)$ and in the limit $\eps = 0$, but that the error of one time step behaves like $\bigO(\Dlt^3, \eps \Dlt)$ for small $\eps$. In the numerical experiments of \cite{PR2000Implicit}, the accuracy deteriorates in the intermediate regime $\Dlt = \bigO(\eps)$, and it reduces to first order in the stiff limit if the initial data are not at equilibrium. A uniform second order accuracy with respect to the stiffness parameter can therefore not be expected in general.
+    The accuracy analysis of \cite{PR2000Implicit} shows that ARS(2,2,2) is second-order accurate for $\eps = \bigO(1)$ and in the limit $\eps = 0$, but that the error of one time step behaves like $\bigO(\Dlt^3, \eps \Dlt)$ for small $\eps$. In the numerical experiments of \cite{PR2000Implicit}, the accuracy deteriorates in the intermediate regime $\Dlt = \bigO(\eps)$, and it reduces to first order in the stiff limit if the initial data are not at equilibrium. A uniform second-order accuracy with respect to the stiffness parameter can therefore not be expected in general.
 \end{remark}
 
 \begin{remark}
-    In the second order scheme for the EPB model \eqref{eq:epb_mass_scaled}--\eqref{eq:epb_poisson_scaled} considered in this thesis, the convective momentum flux is treated explicitly, while the electrostatic force and the mass flux, which couple the density to the potential through the Poisson equation \eqref{eq:epb_poisson_scaled}, are treated implicitly. In each of the stages $k = 2, 3$ of \eqref{eq:ars222}, the density and the momentum can be eliminated from the implicit system, which reduces to a scalar non-linear elliptic equation for the stage potential $\phi^{(k)}$. This equation is solved by Newton's method, started from $\phi^n$ in the second stage and from $\phi^{(2)}$ in the third stage. One time step therefore requires two elliptic solves. Since $U^{n+1}_i = U^{(3)}_i$, the Poisson equation solved in the last stage holds for the updated density $\rho^{n+1}$.
+    In the second-order scheme for the EPB model \eqref{eq:epb_mass_scaled}--\eqref{eq:epb_poisson_scaled} considered in this thesis, the convective momentum flux is treated explicitly, while the electrostatic force and the mass flux, which couple the density to the potential through the Poisson equation \eqref{eq:epb_poisson_scaled}, are treated implicitly. In each of the stages $k = 2, 3$ of \eqref{eq:ars222}, the density and the momentum can be eliminated from the implicit system, which reduces to a scalar non-linear elliptic equation for the stage potential $\phi^{(k)}$. This equation is solved by Newton's method, started from $\phi^n$ in the second stage and from $\phi^{(2)}$ in the third stage. One time step therefore requires two elliptic solves. Since $U^{n+1}_i = U^{(3)}_i$, the Poisson equation solved in the last stage holds for the updated density $\rho^{n+1}$.
 \end{remark}
 
 % \section{Source terms}

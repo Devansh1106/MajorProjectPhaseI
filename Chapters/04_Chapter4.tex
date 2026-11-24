@@ -1,7 +1,7 @@
 \chapter{Numerical Results}
 \label{sec:numerical_results}
 
-In this chapter we present numerical experiments for the schemes constructed in Chapter~\ref{sec:ap_schemes}. Three schemes are compared. The first is the fully discrete first order scheme of Section~\ref{sec:fo_fully_discrete}, in which the mass flux is stabilised only by the potential dissipation $Q_e = \eta_e\, \Dlt\, (\partial_{\cE}\phi^{n+1})_e$, we refer to it as the FOPD scheme. The second is the first order scheme with the density dissipation of Section~\ref{sec:density_dissipation}, referred to as the FODD scheme. The third is the second order scheme of Section~\ref{sec:second_order_scheme} with the density dissipation \eqref{eq:so_Q}, referred to as the SODD scheme. The experiments are designed to check the properties for which the schemes were constructed, namely the positivity of the density, the dissipation of the discrete energy and the asymptotic preserving property, and to measure the order of accuracy in both the dispersive regime $\lambda = \bigO(1)$ and the quasineutral regime $\lambda \ll 1$.
+In this chapter we present numerical experiments for the schemes constructed in Chapter~\ref{sec:ap_schemes}. Three schemes are compared. The first is the fully-discrete first-order scheme of Section~\ref{sec:fo_fully_discrete}, in which the mass flux is stabilised only by the potential dissipation $Q_e = \eta_e\, \Dlt\, (\partial_{\cE}\phi^{n+1})_e$, we refer to it as the FOPD scheme. The second is the first-order scheme with the density dissipation of Section~\ref{sec:density_dissipation}, referred to as the FODD scheme. The third is the second-order scheme of Section~\ref{sec:second_order_scheme} with the density dissipation \eqref{eq:so_Q}, referred to as the SODD scheme. The experiments are designed to check the properties for which the schemes were constructed, namely the positivity of the density, the dissipation of the discrete energy and the asymptotic preserving property, and to measure the order of accuracy in both the dispersive regime $\lambda = \bigO(1)$ and the quasineutral regime $\lambda \ll 1$.
 
 The chapter is organized as follows. In Section~\ref{sec:smooth} we consider a smooth problem, for which the convergence rates, the residual of the quasineutral relation $e^{\phi} = \rho$, the number of Newton iterations and the change of the discrete energy are reported for $\lambda$ between $1$ and $10^{-6}$. Section~\ref{sec:soliton} deals with an ion-acoustic soliton in the dispersive regime, where the amplitude, the speed and the discrete energy are followed over a long time. In Section~\ref{sec:riemann2} a shock tube problem is computed for small $\lambda$ and compared with the entropy solution of the ICE model. Section~\ref{sec:simplewave} returns to a smooth solution, now of the quasineutral limit, for which an exact solution is available. Finally, Sections~\ref{sec:sevenbranch} and~\ref{sec:plasmaexpansion} contain two test cases with densities close to zero, which check the positivity of the density. Unless stated otherwise, the SODD scheme is used with the minmod limiter, and the time step is chosen at each step from the stability condition of the respective scheme.
 
@@ -88,7 +88,7 @@ most energy ($\cE(T) - \cE(0) \approx -8.0 \times 10^{-3}$ for small $\lambda$) 
 \section{Ion-Acoustic Soliton}
 \label{sec:soliton}
 
-In this test case we consider an ion-acoustic soliton. Like other nonlinear dispersive models such as the KdV equation, the EPB system admits solitary wave solutions, which travel through the plasma without changing their shape or their speed. This test case checks the ability of the schemes to capture the dispersive regime $\lambda = \mathcal{O}(1)$; in particular, we look at how well they preserve the amplitude and the speed of the
+In this test case we consider an ion-acoustic soliton. Like other non-linear dispersive models such as the KdV equation, the EPB system admits solitary wave solutions, which travel through the plasma without changing their shape or their speed. This test case checks the ability of the schemes to capture the dispersive regime $\lambda = \mathcal{O}(1)$; in particular, we look at how well they preserve the amplitude and the speed of the
 soliton over a long time, and how much discrete energy they dissipate. The setup follows \cite{Degond2012}. In the
 frame moving with the soliton at speed $u_0$, the ion density is given by
 \begin{equation}
@@ -185,7 +185,7 @@ than FOPD.
   \label{fig:soliton-energy}
 \end{figure}
 
-\section{Riemann Problem: 1D Shock tube }
+\section{Riemann Problem: 1D Shock Tube}
 \label{sec:riemann2}
 In this test case we investigate how the schemes behave in the hydrodynamic (quasi-neutral) regime $\lambda \ll 1$, where the solution contains discontinuities. The setup follows \cite{Degond2012}. It is a shock tube problem in which two streams of ions collide at $x = 0$. The initial data is given as
 \begin{equation}
@@ -227,7 +227,7 @@ the two streams first meet.
   \label{fig:riemann2-lam4}
 \end{figure}
 
-\section{Quasineutral Simple Wave}
+\section{Quasi-Neutral Simple Wave}
 \label{sec:simplewave}
 
 In this test case we consider a smooth solution of the quasineutral limit. The aim is to check that the schemes
