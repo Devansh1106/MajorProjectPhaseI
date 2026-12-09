@@ -1,0 +1,1379 @@
+%=========================================================================================
+% Major Project -- Phase I presentation
+% "Second-Order Energy Stable Finite Volume Scheme for Euler--Poisson--Boltzmann System"
+% Content follows Main_Report.tex (Chapters 1--5); the notation macros are the thesis ones.
+% Build from this folder (same recipe as VS Code / LaTeX Workshop):
+%   latexmk -synctex=1 -auxdir=aux -interaction=nonstopmode -file-line-error -pdf main.tex
+%=========================================================================================
+\documentclass[aspectratio=169,11pt]{beamer}
+\usetheme{Madrid}
+\usecolortheme{default}
+\usefonttheme[onlymath]{serif}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{bibliography item}[text]
+\setbeamertemplate{theorems}[numbered]
+
+\usepackage{amsmath, amssymb, mathtools}
+\usepackage{bm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, decorations.pathreplacing}
+
+% Thesis notation (\Dlx, \Dlt, \divm, \iph, \imh, \ip, \im, \cE, \cM, \bigO, \d, \T, \norm, ...)
+\input{../Configuration/MathLetters.tex}
+\input{../Configuration/MathShortcuts.tex}
+
+\graphicspath{{../Images/}}
+
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{remark}[theorem]{Remark}
+
+\title[Energy-Stable FV Schemes for EPB]{Second-Order Energy Stable Finite Volume Scheme\\ for Euler--Poisson--Boltzmann System}
+\subtitle{Major Project -- Phase I}
+\author[Devansh Tripathi]{Devansh Tripathi (IMS22090)\\[0.5em] {\small Supervisor: Dr.\ K.\ R.\ Arun}}
+\institute[IISER TVM]{School of Mathematics\\ Indian Institute of Science Education and Research Thiruvananthapuram}
+\date{\today}
+\titlegraphic{\includegraphics[height=1.1cm]{Logos/iiser_logo.png}}
+
+\begin{document}
+
+%=========================================================================================
+\begin{frame}
+  \titlepage
+\end{frame}
+
+%=========================================================================================
+\begin{frame}{Outline}
+  \small
+  % \begin{columns}[c]
+  %   \begin{column}{0.4\textwidth}
+      \tableofcontents
+  %   \end{column}
+  %   \begin{column}{0.58\textwidth}
+  %     \centering
+  %     \begin{tikzpicture}[
+  %         box/.style={draw=blue!55!black, fill=blue!6, rounded corners=3pt, align=center,
+  %                     text width=4.1cm, minimum height=0.95cm, font=\small},
+  %         lab/.style={font=\scriptsize, align=left, text=black!80, anchor=west},
+  %         arr/.style={-{Stealth[length=2.4mm]}, thick, blue!55!black}]
+  %       \node[box] (fopd) {\textbf{FOPD}: first order,\\ potential dissipation};
+  %       \node[box, below=0.85cm of fopd] (fodd) {\textbf{FODD}: first order,\\ density dissipation};
+  %       \node[box, below=0.85cm of fodd] (sodd) {\textbf{SODD}: second order,\\ density dissipation};
+  %       \draw[arr] (fopd) -- (fodd) node[lab, midway, xshift=3pt] {+ implicit density dissipation};
+  %       \draw[arr] (fodd) -- (sodd) node[lab, midway, xshift=3pt] {+ reconstruction, $\bigO(\Dlx^2)$\\ \phantom{+ }dissipation, ARS(2,2,2)};
+  %     \end{tikzpicture}
+  %   \end{column}
+  % \end{columns}
+\end{frame}
+
+%=========================================================================================
+\section{Motivation \& Applications}
+%=========================================================================================
+\begin{frame}{Motivation \& Applications}
+  \begin{columns}[T]
+    \begin{column}{0.63\textwidth}
+      \small
+      \textbf{Cold-ion plasmas} ($T_i \ll T_e$): pressureless ions, hot electrons in Boltzmann
+      equilibrium $\rho_e = \rho^* e^{e\phi/k_BT_e}$, i.e.\ the EPB model.
+      \begin{itemize}\setlength{\itemsep}{0pt}\small
+        \item \textbf{Plasma sheaths} at walls, electrodes, Langmuir probes \cite{HM2004kdv}.
+        \item \textbf{Plasma expansion into vacuum}: laser-produced plasmas \cite{GPP1966Selfsimilar, M2003Expansion}.
+        \item \textbf{Ion-acoustic solitons} (KdV dynamics), dispersive regime \cite{WT1966Solitary}.
+        \item \textbf{Electric propulsion}: far-field plumes of ion and Hall thrusters \cite{B2005Propulsion}.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.35\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{Motivation/ion_thruster_nasa.jpg}\\[1pt]
+      {\tiny Ion engine test firing: cold ion beam neutralised by hot electrons.
+      \textit{Image: NASA, via Wikimedia Commons.}\par}
+    \end{column}
+  \end{columns}
+  \pause
+  \vspace{-0.6em}
+  \begin{block}{Why a new scheme?}
+    \small
+    The scaled Debye length $\lambda$ is $\bigO(1)$ in sheaths and at the plasma--vacuum interface, but $\lambda \ll 1$ in the bulk,
+    so it varies by orders of magnitude within one domain. We need schemes that are positive, energy stable and asymptotic preserving.
+  \end{block}
+\end{frame}
+
+%=========================================================================================
+\section{The EPB Model and its quasineutral limit}
+%=========================================================================================
+
+\begin{frame}{The EPB model and its quasineutral limit}
+  \small
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \textbf{EPB system} (1D): The EPB model is given by:
+      \begin{align*}
+        \d_t\rho + \d_x(\rho u) &= 0,\\
+        \d_t(\rho u) + \d_x(\rho u^2) &= -\rho\,\d_x\phi,\\
+        \lambda^2\,\d_x^2\phi &= e^{\phi} - \rho.
+      \end{align*}
+      where $\rho$: density, $u$: velocity, $\phi$: potential, $\lambda$: Debye length.
+    \end{column}
+    \pause
+    \begin{column}{0.47\textwidth}
+      \textbf{Quasineutral limit} $\lambda \to 0$: We get $\rho = e^{\phi}$, so
+      $\rho\,\d_x\phi = \d_x e^{\phi} = \d_x\rho$, which gives the isothermal compressible Euler (ICE) model:
+      \begin{align*}
+        \d_t\rho + \d_x(\rho u) &= 0,\\
+        \d_t(\rho u) + \d_x(\rho u^2 + \rho) &= 0.
+      \end{align*}
+    \end{column}
+  \end{columns}
+  % \vspace{0.6em}
+  % \begin{alertblock}{Stiffness as $\lambda \to 0$}
+  %   Standard explicit schemes must resolve the Debye length, $\Dlt, \Dlx = \bigO(\lambda)$. To follow the ICE dynamics, a condition
+  %   $\frac{\Dlt}{\Dlx} \le \frac{\tilde c}{\max_i(|u_i^n| + 1)}$ with $\tilde c$ independent of $\lambda$ would be sufficient.
+  % \end{alertblock}
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}{Energy Identity and Scheme Requirements}
+  \small
+  Classical solutions satisfy the total energy identity \cite{ARUN2025}
+  \[
+    \d_t\Bigl(\underbrace{\tfrac{\lambda^2}{2}(\d_x\phi)^2 + (\phi - 1)e^{\phi}}_{\text{potential}} + \underbrace{\tfrac12\rho u^2}_{\text{kinetic}}\Bigr)
+    + \d_x\Bigl(\bigl(\rho\phi + \tfrac12\rho u^2\bigr)u - \lambda^2\phi\,\d_t\d_x\phi\Bigr) = 0;
+  \]
+  for weak solutions it remains an inequality. This energy estimate is the only a~priori bound that is uniform in $\lambda$.
+  \pause
+  \begin{block}{Requirements for the schemes}
+    \begin{enumerate}
+      \item[(i)] \textbf{Positivity}: $\rho_i^n > 0$ for all $i$ and $n$.
+      \item[(ii)] \textbf{Energy stability}: a discrete total energy does not increase in time.
+      \item[(iii)] \textbf{Asymptotic preserving (AP)}: the stability condition on $\Dlt$, $\Dlx$ does not depend on $\lambda$, and for $\lambda \to 0$ the scheme reduces to a consistent discretisation of the ICE model.
+    \end{enumerate}
+  \end{block}
+  \pause
+  Further difficulties: pressureless gas dynamics is weakly unstable (delta concentrations) \cite{Degond2012};
+  singularities and oscillations in solution in the dispersive regime $\lambda = \bigO(1)$ \cite{Degond2012}; non-physical negative densities near vacuum.
+\end{frame}
+
+%=========================================================================================
+\section{Finite-Volume Framework}
+%=========================================================================================
+
+\begin{frame}{Collocated Finite-Volume Setting}
+  \small
+  \centering
+  \begin{tikzpicture}[font=\small]
+    \draw[thick, black!70] (-0.5,0) -- (9.5,0);
+    \foreach \x in {0,3,6,9} \draw[thick, black!70] (\x,-0.2) -- (\x,0.2);
+    \foreach \x/\l in {1.5/{i-1}, 4.5/{i}, 7.5/{i+1}} {
+      \fill[blue!70!black] (\x,0) circle (2.5pt);
+      \node[below=4pt] at (\x,0) {$x_{\l}$};
+    }
+    \foreach \x/\l in {3/{\imh}, 6/{\iph}} {
+      \fill[red!75!black] (\x-0.09,-0.09) rectangle (\x+0.09,0.09);
+      \node[below=4pt] at (\x,0) {$x_{\l}$};
+    }
+    \node[above=6pt, text=blue!70!black] at (4.5,0) {$\rho_i,\ u_i,\ \phi_i$};
+    \node[anchor=south west, text=red!75!black] at (6.05,0.2) {$F_e,\ G_e,\ (\partial_{\cE}\phi)_e,\ \bar\rho_e$\ \ ($e = \iph$)};
+    \draw[decorate, decoration={brace, amplitude=5pt, mirror}] (3,-0.75) -- node[below=5pt] {$K_i$, width $\Dlx$} (6,-0.75);
+  \end{tikzpicture}
+  \pause
+  \[
+    (\partial_{\cE}q)_{\iph} = \frac{q_{\ip} - q_i}{\Dlx}, \qquad (\divm v)_i = \frac{v_{\iph} - v_{\imh}}{\Dlx}, \qquad \Delta_{\cM} = \divm\circ\,\partial_{\cE}.
+  \]
+  \pause
+  \vspace{-6pt}
+  \raggedright
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      With $(p,q)_{\cM} = \sum_i\Dlx\,p_iq_i$, $(v,w)_{\cE} = \sum_e\Dlx\,v_ew_e$ on the periodic interval $\T$:
+      \begin{itemize}
+        \item Duality: $(q, \divm v)_{\cM} + (\partial_{\cE}q, v)_{\cE} = 0$,
+        \item $(p, \Delta_{\cM}q)_{\cM} = -(\partial_{\cE}p, \partial_{\cE}q)_{\cE}$.
+      \end{itemize}
+    \end{column}
+    \pause
+    \begin{column}{0.5\textwidth}
+      \textbf{Interface quantities}
+      \begin{itemize}
+        \item $\mathrm{LM}(a,b) = \frac{b-a}{\log b - \log a}$, \ $\mathrm{HM}(a,b) = \frac{2ab}{a+b}$
+        % \item $\bar\rho_{\iph} = \mathrm{LM}(\rho_i,\rho_{\ip})$, \ $\check\rho_{\iph} = \mathrm{HM}(\rho_i,\rho_{\ip})$
+        \item $\{u\}_{\iph} = \frac12(u_i + u_{\ip})$, \ $\delta u_{\iph} = u_{\ip} - u_i$
+        \item $(\partial_{\cE}e^{\phi})_e = \mathrm{LM}(e^{\phi_i}, e^{\phi_{\ip}})\,(\partial_{\cE}\phi)_e$
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}{Discrete Energy}
+  \small
+  The discrete energy identity is given by:
+  \[
+    \cE_h = \underbrace{\sum_i\Dlx\,\tfrac12\rho_iu_i^2}_{=:\,\cE^{\textup{kin}}}
+    + \underbrace{\tfrac{\lambda^2}{2}\sum_e\Dlx\,\bigl((\partial_{\cE}\phi)_e\bigr)^2 + \sum_i\Dlx\,e^{\phi_i}(\phi_i - 1)}_{=:\,\cE^{\textup{pot}}}
+  \]
+  The discrete source term is defined as:
+  \begin{equation}
+    \label{eq:source}
+    S_i = -\tfrac12\bigl[\bar\rho_{\iph}(\partial_{\cE}\phi)_{\iph} + \bar\rho_{\imh}(\partial_{\cE}\phi)_{\imh}\bigr]
+  \end{equation}
+  % Both schemes rest on three choices:
+  % \begin{itemize}
+  %   \item[(S1)] Any dissipation in the mass flux is defined on the \textbf{edges}; paired with $(\partial_{\cE}\phi)_e$ at the same position, it gives an exact square.
+  %   \item[(S2)] The source is defined on the edges and split equally between the two cells:
+  %     $S_i = -\tfrac12\bigl[\bar\rho_{\iph}(\partial_{\cE}\phi)_{\iph} + \bar\rho_{\imh}(\partial_{\cE}\phi)_{\imh}\bigr]$, \ $\bar\rho_{\iph} = \mathrm{LM}(\rho_i, \rho_{\ip})$.
+  %   \item[(S3)] The convective mass flux is $\bar\rho_e\{u\}_e$, with the \textbf{same} $\bar\rho_e$.
+  % \end{itemize}
+  \pause
+  \begin{lemma}[Source-Term Duality]
+    \label{lem:source-pair}
+    With $S$ as in \eqref{eq:source}, the following duality holds:
+    \[
+      \sum_i \Dlx\, u_i S_i = -\Dlx \sum_e \bar{\rho}_e \{u\}_e (\partial_{\cE}\phi)_e.
+    \]
+  \end{lemma}
+\end{frame}
+
+%=========================================================================================
+\section{First-Order Schemes (FOPD, FODD)}
+%=========================================================================================
+
+\begin{frame}{First-Order Scheme: Semi-Discrete Energy dissipation}
+  \small
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{Fluxes}: We choose mass and momentum fluxes as:
+      \begin{align*}
+        F_e &= \bar\rho_e\{u\}_e - Q_e,\\
+        G_e &= u^{\textup{up}}_eF_e,\quad u^{\textup{up}}_e = \begin{cases} u_i, & F_e \ge 0,\\ u_{\ip}, & F_e < 0,\end{cases}
+      \end{align*}
+      and the source $S_i$ of \eqref{eq:source}.
+    \end{column}
+    \pause
+    \begin{column}{0.52\textwidth}
+      \textbf{Semi-discrete system}: The semi-discrete system is given as:
+      \begin{align*}
+        \tfrac{\dd\rho_i}{\dd t} + (\divm F)_i &= 0,\\
+        \tfrac{\dd(\rho u)_i}{\dd t} + (\divm G)_i &= S_i,\\
+        -\lambda^2(\Delta_{\cM}\phi)_i + e^{\phi_i} &= \rho_i.
+      \end{align*}
+    \end{column}
+  \end{columns}
+  \pause
+  \begin{theorem}[First-Order Semi-Discrete Energy Dissipation \cite{ARUN2025}]
+    \label{thm:fo_semi_energy}
+    Let $(\rho, u, \phi)$ solve the semi-discrete system with $\rho > 0$. Then
+    \[
+      \frac{\dd \cE_h}{\dd t} = -\frac12 \sum_e |F_e| (\delta u_e)^2 - \Dlx \sum_e (\partial_{\cE}\phi)_e Q_e.
+    \]
+    In particular, when $Q_e \equiv 0$, we get the unconditional stability: $\frac{\dd \cE_h}{\dd t} \leq 0$.
+  \end{theorem}
+  % \pause
+  % {\footnotesize\textbf{Proof idea.}
+  % (a) Poisson equation + duality: $\frac{\dd}{\dd t}\cE^{\textup{pot}} = \Dlx\sum_e(\partial_{\cE}\phi)_eF_e$ for \emph{any} mass flux.
+  % (b) Upwinding: $G_e - \frac12F_e(u_i + u_{\ip}) = -\frac12|F_e|\,\delta u_e$.
+  % (c) Source-term duality cancels the part $\bar\rho_e\{u\}_e$ of $F_e$, leaving $-\Dlx\sum_e(\partial_{\cE}\phi)_eQ_e$.\par}
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}{First-Order Potential Dissipation (FOPD) Scheme}
+  \small
+  \textbf{Fully discrete system:} The fully discrete system is given by:
+  \begin{align*}
+  \tfrac{\rho^{n+1}_i - \rho^n_i}{\Dlt} + (\divm F^{n+1})_i &= 0,\\
+  \tfrac{(\rho u)^{n+1}_i - (\rho u)^n_i}{\Dlt} + (\divm G^{n+1})_i &= S^{n+1}_i,\\
+  -\lambda^2(\Delta_{\cM}\phi^{n+1})_i + e^{\phi^{n+1}_i} &= \rho^{n+1}_i;
+\end{align*}
+\pause
+  \textbf{Why $Q \neq 0$ after time discretisation:}
+  \begin{itemize}
+    \item The time step produces kinetic energy $\frac{1}{2\Dlt}\sum_i\Dlx\,\rho_i^{n+1}(u_i^{n+1} - u_i^n)^2$, not fully dissipated by upwinding.  
+    \item The electric force must enter the mass flux implicitly, so that for $\lambda \to 0$ the scheme becomes a stable and consistent discretization of ICE.
+  \end{itemize}
+  \textbf{Potential Stabilization \cite{ARUN2025}:} $Q_e = \eta_e\Dlt\,(\partial_{\cE}\phi^{n+1})_e = \bigO(\Dlt)$.
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}{FOPD: Positivity and Energy Stability}
+  \small
+  % \begin{columns}[T]
+  %   \begin{column}{0.62\textwidth}
+  \begin{theorem}[First-order Fully-Discrete Energy Stability \cite{ARUN2025}]
+    Let $\rho^n > 0$ and suppose that at every cell
+    \[
+      \frac{\Dlt}{\Dlx} \bigl(|F_{\iph}| + |F_{\imh}|\bigr) \leq \frac15 \rho^n_i, \tag{CFL}
+    \]
+    and that at every edge
+    \[
+      \eta_e \geq \frac{(\bar{\rho}^n_e)^2}{\check{\rho}^{n+1}_e}, \tag{H}
+    \]
+    with $\bar{\rho}$ the logarithmic edge mean and $\check{\rho}$ the harmonic edge mean. Then $\cE^{n+1}_h \leq \cE^n_h$ and $\rho^{n+1}_i \geq \frac45 \rho^n_i > 0$ for all $i$.
+  \end{theorem}
+  \pause
+  \begin{corollary}[Explicit Stabilisation]
+    Under (CFL), the explicit choice $\eta_e = \frac54\, \frac{(\bar{\rho}^n_e)^2}{\check{\rho}^n_e}$ satisfies (H).
+  \end{corollary}
+    % \end{column}
+    % \pause
+    % \begin{column}{0.35\textwidth}
+  %     \footnotesize
+  %     \textbf{Proof idea.} Potential part: a remainder $\cR^{\textup{pot}} \ge 0$ (from $e^s \ge 1 + s$). Kinetic production: the source part, regrouped by edges, gives the harmonic mean $\check\rho_e$ and is absorbed by the $\eta$-term via (H); the convective part is $\le \frac14\sum_e|F_e|(\delta u_e)^2$ by (CFL), absorbed by upwinding.
+  %   \end{column}
+  % \end{columns}
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+% \begin{frame}{FOPD: Time Step}
+%   Using the mass flux bound and setting $\alpha = \Dlt/\Dlx$, (CFL) gives \[C_i \alpha^2 + A_i \alpha \leq \frac15 \rho^n_i,\] where
+%   \[
+%     A_i = \sum_{e \in \cN(i)} \bar{\rho}_e |\{u\}_e|, \qquad C_i = \sum_{e \in \cN(i)} \eta_e\, |(\delta\phi)_e|.
+%   \]
+%   \pause
+%   The positive root of above equation implies
+%   \[
+%     \alpha \leq \frac{(2/5) \rho^n_i}{A_i + \sqrt{A_i^2 + (4/5) C_i \rho^n_i}}
+%     \qquad\Longrightarrow\qquad
+%     \Dlt = \Dlx \min_i \frac{(2/5) \rho^n_i}{A_i + \sqrt{A_i^2 + (4/5) C_i \rho^n_i}}.
+%   \]
+%   \pause
+%   In our experiments, we treat the implicit $\phi^{n+1}$ in $C_i$ explicitly.
+% \end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}{FOPD in Dispersive Regime ($\lambda \gg \Dlx$)}
+  \small
+  We linearise about $\rho = 1$, $u = u_0 > 0$, $\phi = 0$. Set  $\alpha := \Dlt/\Dlx$, CFL number $\xi := u_0\alpha$ and $s := \sin^2(\vartheta/2)$  where $\vartheta \in (0, \pi]$. We define $\chi_\vartheta := \left(1 + \frac{4s\lambda^2}{\Dlx^2}\right)^{-1}$ then the Poisson equation becomes $\hat{\phi}^{n+1} = \chi_\vartheta \hat{r}^{n+1}$ and the constant base state gives $\eta_e \equiv \eta$.
+
+  \pause
+  The update becomes, with $M(\vartheta)$ as amplification matrix,
+  \[
+    \begin{pmatrix}
+      \hat{r}^{n+1} \\
+      \hat{v}^{n+1}
+    \end{pmatrix} = M(\vartheta) \begin{pmatrix}
+                                \hat{r}^n \\
+                                \hat{v}^n
+                              \end{pmatrix}
+  \]
+  \begin{block}{Dispersive regime $\lambda \gg \Dlx$ \ ($\chi_\vartheta \to 0$)}
+    The velocity eigenvalue of amplification matrix, $|a_\vartheta| = \sqrt{1 - 4\xi(1-\xi)s} \le 1$ for $\xi \le 1$, but the density eigenvalue
+    \[
+      |b_\vartheta| = \frac{\sqrt{1 + \xi^2\sin^2\vartheta}}{1 + \eta\Dlt^2/\lambda^2} \approx 1 + \tfrac12\xi^2\sin^2\vartheta - \frac{\eta\Dlt^2}{\lambda^2}
+    \]
+    exceeds $1$ at $\vartheta = \pi/2$ once $\xi > \sqrt{2\eta}\Dlt / \lambda$.
+  \end{block}
+  \pause
+  \textbf{Suggested solution}: Add an implicit density dissipation to $Q$ $\Rightarrow$ \textbf{FODD}.
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}{First-Order Density Dissipation (FODD) scheme}
+  \small
+  \begin{block}{First-Order Density Dissipation (FODD)}
+    Let $(\rho^n, u^n, \phi^n)$ be given, with $\rho^n > 0$ and with $\phi^n$ satisfying the Poisson equation. The scheme computes $(\rho^{n+1}, u^{n+1}, \phi^{n+1})$ from the fully-discrete scheme, with $F$, $G$ and $S$ defined as for FOPD, except that the dissipation is
+    \[
+      Q_e = \eta_e \Dlt (\partial_{\cE}\phi^{n+1})_e + \nu_e (\partial_{\cE} e^{\phi^{n+1}})_e + \kappa (\partial_{\cE}\rho^{n+1})_e. \tag{$Q_{DD}$}
+    \]
+    Here $\eta_e, \nu_e \geq 0$ are coefficients defined on each edge, $\kappa \geq 0$ is a constant, and all three may depend on the solution at time $t^n$.
+  \end{block}
+  \vfill
+  \pause
+  With $\hat\rho_e := \mathrm{LM}(e^{\phi_i^{n+1}}, e^{\phi_{\ip}^{n+1}})$, so that $(\partial_{\cE}e^{\phi^{n+1}})_e = \hat\rho_e(\partial_{\cE}\phi^{n+1})_e$, and the Poisson equation,
+  \[
+    Q_e = \mu_e(\partial_{\cE}\phi^{n+1})_e - \kappa\lambda^2(\partial_{\cE}\Delta_{\cM}\phi^{n+1})_e,
+    \qquad \mu_e = \eta_e\Dlt + (\nu_e + \kappa)\hat\rho_e. \tag{$Q_\mu$}
+  \]
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}{FODD: Electron part and Net-Charge part}
+  \small
+  The density dissipation splits as
+  \[
+    \kappa(\partial_{\cE}\rho^{n+1})_e = \underbrace{\kappa\hat\rho_e(\partial_{\cE}\phi^{n+1})_e}_{\text{electron part}} + \underbrace{\kappa\bigl(\partial_{\cE}(\rho^{n+1} - e^{\phi^{n+1}})\bigr)_e}_{\text{net-charge part}}.
+  \]
+  \pause
+  \begin{itemize}
+    \item $\lambda \to 0$: The net-charge part vanishes and the electron part is the FOPD potential dissipation with coefficient $\kappa\hat\rho_e$.
+    \pause
+    \item $\lambda \gg \Dlx$: The net-charge part is non-zero hence providing the needed dissipation in dispersive regime.
+    \pause
+    \item Experiments: $\mu_e = \eta_e\Dlt + (\nu_e + \kappa)\hat\rho_e$; it is implicit hence we use $\hat\rho^n_e = \mathrm{LM}(e^{\phi^n_i}, e^{\phi^n_{\ip}})$ instead of $\hat\rho_e$ in $\mu_e$ ($\cO ((\nu_e + \kappa)\Dlt)$). We call it linearised variant.
+  \end{itemize}
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}{FODD: Energy Stability}
+  \small
+  With the outflow $b_i := \frac{\Dlt}{\Dlx}\sum_{e \in \cN(i)} F^+_{i,e}$ of cell $K_i$, the stability condition is
+  \[
+    b_i \leq \theta \rho^n_i \quad \text{at every cell.} \tag{CFL$_\theta$}
+  \]
+  \vfill
+  \pause
+  \begin{theorem}[First-Order Fully-Discrete Energy Stability with Density Dissipation]
+    \label{thm:fo_dd_energy}
+    Let $\rho^n > 0$, let the Poisson equation hold at level $n$, and let $(\rho^{n+1}, u^{n+1}, \phi^{n+1})$ solve the fully-discrete scheme with $F_e = \bar{\rho}^n_e \{u^n\}_e - Q_e$, where $Q$ is of the form ($Q_\mu$) with $\mu_e \geq 0$ and $\kappa \geq 0$ constant; this includes ($Q_{\mathrm{DD}}$) and the linearised variant. Suppose that the solution satisfies the stability condition (CFL$_\theta$) for some $\theta \in (0,1)$ and that at every edge
+    \vspace{-8pt}
+    \[
+      \mu_e \geq \frac{\Dlt}{2(1-\theta)}\, \frac{(\bar{\rho}^n_e)^2}{\check{\rho}^n_e}. \tag{H$_\theta$}
+    \]
+    Then $\rho^{n+1}_i \geq (1-\theta) \rho^n_i > 0$ for all $i$, and $\cR^{\textup{pot}} \geq 0$ as in Lemma~\ref{lem:pot_id}
+    \vspace{-8pt}
+    \[
+      \cE^{n+1}_h + \cR^{\textup{pot}} + \frac{\kappa \Dlt}{\lambda^2} \norm{\rho^{n+1} - e^{\phi^{n+1}}}^2_{\cM} + \Dlt \Dlx \sum_e \left(\mu_e - \frac{\Dlt (\bar{\rho}^n_e)^2}{2(1-\theta) \check{\rho}^n_e}\right) \bigl((\partial_{\cE}\phi^{n+1})_e\bigr)^2 \leq \cE^n_h.
+    \]
+  \end{theorem}
+\end{frame}
+
+% \begin{frame}{FODD: Energy Stability}
+%     \begin{theorem}[Cont.]
+%     with . In particular $\cE^{n+1}_h \leq \cE^n_h$.
+%   \end{theorem}
+% \end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}{FODD: Control of the Net-Charge \& Implicit Step}
+  \small
+  % \textbf{Proof idea.} $(\partial_{\cE}\phi^{n+1}, Q)_{\cE} = \Dlx\sum_e\mu_e((\partial_{\cE}\phi^{n+1})_e)^2 + \kappa\lambda^{-2}\norm{\rho^{n+1} - e^{\phi^{n+1}}}^2_{\cM}$; the kinetic production is bounded by a weighted Cauchy--Schwarz inequality (weights: the mass $\rho^n_i - b_i$ left in the cell and the inflow masses). Only the \emph{outflow} is restricted: at a local minimum of $\rho^{n+1}$ the density-diffusion flux is an inflow, so $\Dlt$ does not collapse in nearly empty cells.
+  % \pause
+  \begin{corollary}[Control of the net charge]
+    Assume the assumptions of Theorem~\ref{thm:fo_dd_energy} are satisfied at each time step, with $\kappa = \kappa^n$ at step $n$. Then
+    \[
+      \sum_n \Dlt\, \kappa_n \norm{\rho^{n+1} - e^{\phi^{n+1}}}^2_{\cM} \leq \lambda^2 (\cE^0_h + |\Omega|).
+    \]
+  \end{corollary}
+  \pause
+  This step is crucial to preserve AP character of the scheme: when $\lambda \to 0$, we get $e^{\phi} \to \rho$.
+
+  % \textbf{Proof Idea:} From theorem~\ref{thm:fo_dd_energy} and then telescoping sum.
+  \pause
+
+  \vfill
+  \textbf{Implicit step:} Let $\rho^* := \rho^n - \Dlt \divm \bigl(\bar{\rho}^n \{u^n\}\bigr)$. For the linearised variant, we get
+  \[
+    e^{\phi} - \lambda^2\Delta_{\cM}\phi - \Dlt\,\divm(\mu\,\partial_{\cE}\phi) + \kappa\lambda^2\Dlt\,\Delta^2_{\cM}\phi = \rho^*,
+  \]
+  which is the Euler--Lagrange equation of the strictly convex, coercive functional
+  \[
+    \cJ(\phi) = \sum_i\Dlx\,e^{\phi_i} + \tfrac{\lambda^2}{2}\norm{\partial_{\cE}\phi}^2_{\cE} + \tfrac{\Dlt}{2}\Dlx\sum_e\mu_e\bigl((\partial_{\cE}\phi)_e\bigr)^2 + \tfrac{\kappa\lambda^2\Dlt}{2}\norm{\Delta_{\cM}\phi}^2_{\cM} - (\rho^*, \phi)_{\cM}
+  \]
+  Therefore, the implicit step is uniquely solvable for $\phi^{n+1}$.
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}{FODD: Choice of $\kappa$, Time Step}
+  \small
+  % \begin{columns}[T]
+  %   \begin{column}{0.5\textwidth}
+      \textbf{Choice of $\kappa$:} In the linearised analysis with $Q_{DD}$, the contribution of $\kappa(\d_\cE\rho^{n+1})_e$ adds $4s\kappa\Dlt/\Dlx^2$ to $D_\vartheta$; the density component stays bounded by one if $\kappa \ge \frac12u_0^2\Dlt$. We take
+      \[
+        \kappa^n = \tfrac{\Dlx}{2}\max_i|u_i^n| .
+      \]
+      It satisfies lower bound on $\kappa$ whenever $\max_i|u^n_i|\Dlt / \Dlx \leq 1$.
+      \vfill
+      \pause
+
+      \textbf{Time step:} Let $\tilde{F}_e := \bar{\rho}^n_e \{u^n\}_e - \nu_e (\partial_{\cE} e^{\phi^n})_e - \kappa (\partial_{\cE}\rho^n)_e$. From the outflow i.e. $A_i := \sum_{e \in \cN(i)} \tilde{F}^+_{i,e},$ $C_i := \Dlx \sum_{e \in \cN(i)} \eta_e\, |(\partial_{\cE}\phi^n)_e|$, we get a quadratic equation in $\alpha$, $C_i \alpha^2 + A_i \alpha  \leq \theta \rho^n_i$ ($\theta = \frac15$ in the experiments), whose positive root gives
+      \[
+        \alpha = \frac{\Dlt}{\Dlx} \le \frac{2\theta\rho^n_i}{A_i + \sqrt{A_i^2 + 4\theta C_i\rho^n_i}} .
+      \]
+    % \end{column}
+    % \begin{column}{0.47\textwidth}
+      % \begin{block}{Quasineutral limit (AP)}
+      %   The implicit problem stays uniquely solvable as $\lambda \to 0$, and the limit scheme is a consistent first-order discretisation of the isothermal Euler system with Rusanov-type density diffusion. $(\mathrm{CFL}_\theta)$ and $(\mathrm{H}_\theta)$ do not involve $\lambda$.
+      % \end{block}
+    % \end{column}
+  % \end{columns}s
+\end{frame}
+
+%=========================================================================================
+\section{Second-Order Scheme (SODD)}
+%=========================================================================================
+
+\begin{frame}{SODD: Reconstruction and Fluxes}
+  \small
+  % Three changes with respect to the first-order scheme: (i) interface density and upwind velocity from reconstructed states; (ii) density dissipation of size $\bigO(\Dlx^2)$; (iii) ARS(2,2,2) IMEX Runge--Kutta in time.
+  % \medskip
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \textbf{Reconstruction:} For the primitive variables $w \in \{\rho, u\}$, we define the limited slope as
+      \[
+        \sigma_i = \operatorname{minmod}\Bigl(\tfrac{w_i - w_{\im}}{\Dlx}, \tfrac{w_{\ip} - w_i}{\Dlx}\Bigr).
+      \]
+      Reconstructed states at edge $e$ are defined as
+      \[
+        w^-_e = w_i + \tfrac12\Dlx\,\sigma_i, \qquad w^+_e = w_{\ip} - \tfrac12\Dlx\,\sigma_{\ip}.
+      \]
+      \pause
+      The minmod function is defined as
+      \[
+        \textup{minmod}(a,b) = \begin{cases}
+          \textup{sign}(a) \min(|a|, |b|), ~ &ab > 0, \\
+          0, ~ &\textup{otherwise}.
+        \end{cases}
+      \]
+    \end{column}
+    \pause
+    \begin{column}{0.47\textwidth}
+      \textbf{Interface density and Fluxes}
+      \begin{align*}
+        \bar\rho_e &= \mathrm{LM}(\rho^-_e, \rho^+_e),\\
+        F_e &= \bar\rho_e\{u\}_e - Q_e,\\
+        G_e &= u^-_e(F_e)^+ + u^+_e(F_e)^-,
+      \end{align*}
+      and $S_i$ from first-order with the above $\bar\rho_e$.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}{SODD: Semi-Discrete Energy Dissipation}
+  \small
+  \vspace{-5pt}
+    \begin{lemma}
+    \label{lem:so_upwind}
+    Let the slopes of $u$ be given by the minmod limiter. Then, at every edge $e = \iph$,
+    \[
+      G_e - \tfrac12 F_e (u_i + u_{\ip}) = -\tfrac12 |F_e|\, \beta_e\, \delta u_e, \qquad \beta_e \in [0,1].
+    \]
+  \end{lemma}
+  \textbf{Proof Idea:} Using $G_e - \tfrac12 F_e (u_i + u_{\ip}) = -\tfrac12 |F_e| \bigl(\delta u_e - \Dlx\, \sigma_j\bigr),$ and fact that $0 \leq \Dlx \sigma_j \leq \delta u_e$.
+  \pause
+  \begin{theorem}[Second-Order Semi-Discrete Energy Dissipation]
+    \label{thm:so_semi_energy}
+    Let $(\rho, u, \phi)$ solve the semi-discrete second-order scheme with $\rho > 0$ and with the limited slopes. Then
+    \[
+      \frac{\dd \cE_h}{\dd t} = -\frac12 \sum_e |F_e|\, \beta_e (\delta u_e)^2 - \Dlx \sum_e (\partial_{\cE}\phi)_e Q_e,
+    \]
+    with $\beta_e \in [0,1]$ as in Lemma~\ref{lem:so_upwind}. In particular, when $Q_e \equiv 0$, we get the unconditional stability: $\frac{\dd \cE_h}{\dd t} \leq 0$.
+  \end{theorem}
+  \textbf{Proof idea.} Proof for potential energy balance is similar to FODD case. The only extra ingredient in kinetic energy proof is Lemma~\ref{lem:so_upwind}.
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}{SODD: Density Dissipation and Consistency}
+  \small
+  \setlength{\abovedisplayskip}{3pt}\setlength{\belowdisplayskip}{3pt}
+  \begin{corollary}
+    For $Q$ of the form ($Q_\mu$), $\mu_e \geq 0$, $\kappa \geq 0$ constant, under the assumptions of Theorem~\ref{thm:so_semi_energy},
+    \[
+      \frac{\dd \cE_h}{\dd t} = -\frac12 \sum_e |F_e|\, \beta_e (\delta u_e)^2 - \Dlx \sum_e \mu_e \bigl((\partial_{\cE}\phi)_e\bigr)^2 - \kappa \lambda^2 \norm{\Delta_{\cM}\phi}^2_{\cM} \leq 0.
+    \]
+  \end{corollary}
+  \pause
+
+  \textbf{SODD choice:} in ($Q_{\mathrm{DD}}$) take $\eta_e = 0$, $\nu_e = 0$ and $\kappa = c_D\Dlx^2$ ($c_D \geq 0$), so $Q_e = c_D\Dlx^2(\partial_{\cE}\rho)_e$.
+  % \[
+  %   Q_e = \kappa\hat\rho_e(\partial_{\cE}\phi)_e - \kappa\lambda^2(\partial_{\cE}\Delta_{\cM}\phi)_e = \kappa\bigl(\partial_{\cE}(e^{\phi} - \lambda^2\Delta_{\cM}\phi)\bigr)_e = \kappa(\partial_{\cE}\rho)_e = .
+  % \]
+  % ($\kappa = \bigO(\Dlx^2)$ keeps second order.)
+  \medskip
+  \pause
+  \begin{proposition}
+    Let $\rho$, $u$, $\phi$ be smooth with $\rho > 0$. With unlimited central slopes and the above $Q$, the spatial operators of the semi-discrete second-order scheme are consistent of second order.
+  \end{proposition}
+  \textbf{Proof Idea:} All the quantities, including fluxes, have the truncation errors of $\cO(\Dlx^2)$. 
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}{SODD: ARS(2,2,2) IMEX Runge--Kutta Time Stepping}
+  \small
+  % \begin{columns}[T]
+  %   \begin{column}{0.45\textwidth}
+      \textbf{Tableaux for ARS(2,2,2):}~\cite{ARS1997Implicit} (explicit $\tilde A$, implicit $A$)
+      \[
+        \tilde A = \begin{pmatrix} 0 & 0 & 0\\ \gamma & 0 & 0\\ \delta & 1\!-\!\delta & 0 \end{pmatrix},\ \
+        A = \begin{pmatrix} 0 & 0 & 0\\ 0 & \gamma & 0\\ 0 & 1\!-\!\gamma & \gamma \end{pmatrix},
+      \]
+      $\gamma = 1 - \frac{1}{\sqrt2}$, $\delta = -\frac{1}{\sqrt2}$, $c = (0, \gamma, 1)$.
+      \begin{itemize}
+        \item Second order in time.
+        \item Stiffly accurate: the last stage is the solution at $t^{n+1}$.
+      \end{itemize}
+      % {\footnotesize For relaxation systems with a stiff term of size $1/\eps$, an IMEX-RK scheme with an L-stable implicit part reduces, as $\eps \to 0$, to the explicit RK method of $\tilde A$ applied to the limit equation~\cite{PR2000Implicit}. For EPB, the AP property is checked for the scheme itself.\par}
+    % \end{column}
+    % \begin{column}{0.52\textwidth}
+    \pause
+      \textbf{Splitting}: Momentum flux $G$ explicit; mass flux $F$ and source $S$ implicit. With $q = \rho u$, stages $k = 2, 3$ (since $a_{k1} = 0$):
+      \begin{align*}
+        \rho^{(k)} &= \rho^n - \Dlt\textstyle\sum_{j=2}^{k} a_{kj}\,\divm F^{(j)},\\
+        q^{(k)} &= q^n - \Dlt\textstyle\sum_{j<k}\tilde a_{kj}\,\divm G^{(j)}\\
+                &\quad + \Dlt\textstyle\sum_{j=2}^{k} a_{kj}\,S^{(j)},\\
+        \rho^{(k)} &= e^{\phi^{(k)}} - \lambda^2\Delta_{\cM}\phi^{(k)}.
+      \end{align*}
+      % Only the terms with $j = k$ are unknown. Coefficients are evaluated at a predicted state $(\rho^{(k)}_*, q^{(k)}_*)$.
+  %   \end{column}
+  % \end{columns}
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}{SODD: Prediction-Correction Step}
+  \small
+  \textbf{Stage $k$} (Every stage follows the same three steps.)
+
+  \begin{block}{1. Prediction}
+    \vspace{-0.5em}
+    \[
+      q^{(k)}_* = q^n - \Dlt\textstyle\sum_{j<k}\tilde a_{kj}\,\divm G^{(j)} + \Dlt\textstyle\sum_{j=2}^{k-1} a_{kj}\,S^{(j)}, \qquad
+      \rho^{(k)}_* = \rho^n - \Dlt\textstyle\sum_{j<k}\tilde a_{kj}\,\divm F^{(j)},
+    \]
+    \[
+      u^{(k)}_* = q^{(k)}_*/\rho^{(k)}_*, \quad \bar\rho^{(k)} = \mathrm{LM}(\rho^{(k),-}_{*,e}, \rho^{(k),+}_{*,e}), \quad Q^{(k)} = c_D\Dlx^2\,\partial_{\cE}\rho^{(k)}_*, \quad F^{(k)}_* := \bar\rho^{(k)}\{u^{(k)}_*\} - Q^{(k)}.
+    \]
+  \end{block}
+  \pause
+  \begin{block}{2. Implicit Solve}
+    Inserting $q^{(k)} = q^{(k)}_* + \gamma\Dlt\,S^{(k)}$ in the mass flux gives $F^{(k)} = F^{(k)}_* - \gamma\Dlt\,\bar\rho^{(k)}\partial_{\cE}\phi^{(k)}$ with the Poisson equation:
+    \[
+      e^{\phi^{(k)}} - \divm\Bigl[\bigl(\lambda^2 + \gamma^2\Dlt^2\bar\rho^{(k)}\bigr)\partial_{\cE}\phi^{(k)}\Bigr] = \rho^n - \Dlt\textstyle\sum_{j=2}^{k-1}a_{kj}\,\divm F^{(j)} - \gamma\Dlt\,\divm\bigl(\bar\rho^{(k)}\{u^{(k)}_*\} - Q^{(k)}\bigr).
+    \]
+    From the prediction: $\bar\rho^{(k)}$ in the operator, $u^{(k)}_*$ and $Q^{(k)}$ on the right-hand side.
+  \end{block}
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}{SODD: Prediction-Correction Step and Time Step}
+  \small
+  \vspace{-5pt}
+  \begin{block}{3. Correction}
+    % \vspace{-0.5em}
+    With $\phi^{(k)}$ known, the stage mass flux is $F^{(k)} = \bar\rho^{(k)}\{u^{(k)}_*\} - Q^{(k)} - \gamma\Dlt\,\bar\rho^{(k)}\partial_{\cE}\phi^{(k)}$, and
+    \begin{align*}
+      \rho^{(k)} &= \rho^{(k)}_* - \Dlt\textstyle\sum_{j<k}\bigl(a_{kj} - \tilde a_{kj}\bigr)\,\divm F^{(j)} - \gamma\Dlt\,\divm F^{(k)},\\
+      q^{(k)} &= q^{(k)}_* + \gamma\Dlt\,S^{(k)},
+    \end{align*}
+    where $S^{(k)}$ is the source with $\bar\rho^{(k)}$ and $\phi^{(k)}$.
+    Stage 3 gives $(\rho^{n+1}, q^{n+1}, \phi^{n+1}) = (\rho^{(3)}, q^{(3)}, \phi^{(3)})$.
+  \end{block}
+  \vspace{-5pt}
+
+  \pause
+  \begin{block}{Time step: $\Dlt = \min(\Dlt_1, \Dlt_2)$}
+    \begin{itemize}
+      \item $\Dlt_1$: positivity bound (CFL$_\theta$), $\theta = \frac15$, $\eta_e = \gamma\bar\rho^n_e$, $\tilde F_e = \bar\rho^n_e\{u^n\}_e - c_D\Dlx^2(\partial_{\cE}\rho^n)_e$.
+      \item $\Dlt_2$: a particle advected by $u$ and accelerated by the field moves at most $\mathrm{CFL}\,\Dlx$ per step:
+        $\max_i\bigl(|u^n_i| + \gamma\Dlt\,g_i\bigr)\Dlt/\Dlx \le \mathrm{CFL}$, \ $g_i = \max_{e \in \cN(i)}|(\partial_{\cE}\phi^n)_e|$.
+    \end{itemize}
+    % $\mathrm{CFL} = 0.4$ for the smooth, soliton and simple-wave tests; for the others $\Dlt = \Dlt_1$.
+  \end{block}
+\end{frame}
+
+% %-----------------------------------------------------------------------------------------
+% \begin{frame}{FOPD, FODD and SODD at a glance}
+%   \footnotesize
+%   \renewcommand{\arraystretch}{1.35}
+%   \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.15\textwidth}>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}p{0.27\textwidth}>{\raggedright\arraybackslash}p{0.27\textwidth}@{}}
+%     \toprule
+%     & \textbf{FOPD} & \textbf{FODD} & \textbf{SODD}\\
+%     \midrule
+%     Mass-flux dissipation $Q_e$ & $\eta_e\Dlt\,(\partial_{\cE}\phi^{n+1})_e$ & $\eta_e\Dlt\,\partial_{\cE}\phi^{n+1} + \nu_e\,\partial_{\cE}e^{\phi^{n+1}} + \kappa\,\partial_{\cE}\rho^{n+1}$, \ $\kappa^n = \frac{\Dlx}{2}\max_i|u_i^n|$ & $c_D\Dlx^2(\partial_{\cE}\rho)_e$; the stages add $\gamma\Dlt\,\bar\rho_e\,\partial_{\cE}\phi^{(k)}$\\
+%     Space & piecewise constant & piecewise constant & piecewise linear, minmod\\
+%     Time & Euler, implicit in $\phi^{n+1}$ & Euler, implicit in $\phi^{n+1}$ & ARS(2,2,2) IMEX\\
+%     Elliptic solves per step & 1 & 1 & 2\\
+%     Positivity & $\rho^{n+1} \ge \frac45\rho^n$ under (CFL) & $\rho^{n+1} \ge (1-\theta)\rho^n$ under $(\mathrm{CFL}_\theta)$ (outflow only) & not proved; $\Dlt$ from the positivity bound\\
+%     Energy stability & semi- and fully discrete & semi- and fully discrete; $\sum_n\Dlt\,\kappa_n\norm{\rho^{n+1} - e^{\phi^{n+1}}}^2_{\cM} \le \lambda^2(\cE^0_h + |\Omega|)$ & semi-discrete\\
+%     AP & energy theorem uniform in $\lambda$ & conditions free of $\lambda$; limit: consistent ICE scheme & stage problem uniquely solvable, uniformly in $\lambda$\\
+%     Order & 1 & 1 & 2\\
+%     \bottomrule
+%   \end{tabular}
+% \end{frame}
+
+%=========================================================================================
+\section{Numerical Results}
+%=========================================================================================
+
+\begin{frame}{Numerical Results: Smooth problem}
+  \small
+  The initial condition is 
+  $$
+    \rho(0,x) = 1 - 0.3\,\mathrm{sech}(2x), \quad u(0,x) = 0.2 
+  $$ on $[-10,10]$ with periodic boundary conditions and final time $T = 1$. Reference solution on 25600 cells.
+  \begin{center}
+    \includegraphics[width=0.8\textwidth]{Figures_manuscript_dt/Smooth_Problem/smooth_convergence_rho.png}
+  \end{center}
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}{Smooth problem}
+  \footnotesize
+  \centering
+  $N = 200$: residual $\norm{e^{\phi} - \rho}_\infty$ at $T$, maximum number of Newton iterations per step, energy change $\Delta\cE = \cE(T) - \cE(0)$.\\[0.6em]
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{c ccc ccc ccc}
+    \toprule
+    & \multicolumn{3}{c}{FOPD} & \multicolumn{3}{c}{FODD} & \multicolumn{3}{c}{SODD} \\
+    \cmidrule(lr){2-4} \cmidrule(lr){5-7} \cmidrule(lr){8-10}
+    $\lambda$ & $\norm{e^{\phi} - \rho}_\infty$ & iter & $\Delta\cE$
+              & $\norm{e^{\phi} - \rho}_\infty$ & iter & $\Delta\cE$
+              & $\norm{e^{\phi} - \rho}_\infty$ & iter & $\Delta\cE$ \\
+    \midrule
+    $1$       & 1.21e-01 & 2 & -2.82e-04 & 1.13e-01 & 2 & -4.67e-04 & 1.11e-01 & 4 & -2.83e-04 \\
+    $10^{-1}$ & 7.32e-03 & 3 & -2.77e-03 & 7.16e-03 & 3 & -2.83e-03 & 7.41e-03 & 6 & -7.91e-04 \\
+    $10^{-2}$ & 6.46e-05 & 3 & -3.06e-03 & 6.44e-05 & 3 & -3.07e-03 & 8.56e-05 & 6 & -8.49e-04 \\
+    $10^{-3}$ & 6.47e-07 & 3 & -3.06e-03 & 6.46e-07 & 3 & -3.07e-03 & 8.59e-07 & 6 & -8.50e-04 \\
+    $10^{-4}$ & 6.47e-09 & 3 & -3.06e-03 & 6.46e-09 & 3 & -3.07e-03 & 8.59e-09 & 6 & -8.50e-04 \\
+    $10^{-5}$ & 6.47e-11 & 3 & -3.06e-03 & 6.46e-11 & 3 & -3.07e-03 & 8.59e-11 & 6 & -8.50e-04 \\
+    $10^{-6}$ & 6.47e-13 & 3 & -3.06e-03 & 6.46e-13 & 3 & -3.07e-03 & 8.59e-13 & 6 & -8.50e-04 \\
+    \bottomrule
+  \end{tabular}
+  \\[0.8em]
+  \raggedright
+  \begin{itemize}
+    \item Residual drops by $\bigO(\lambda^2)$, so $e^{\phi} \to \rho$ as $\lambda \to 0$.
+    \item Newton iterations do not grow from dispersive and quasi-neutral regime, showing computation efficiency.
+    \item $\Delta\cE < 0$ in all runs; FOPD and FODD dissipate the most ($\approx -3.1 \times 10^{-3}$), SODD the least ($\approx -8.5 \times 10^{-4}$).
+  \end{itemize}
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}{Ion-acoustic soliton: dispersive regime $\lambda = 1$}
+  \footnotesize
+  \begin{columns}[T]
+    \begin{column}{0.6\textwidth}
+      We follow the setup of~\cite{Degond2012}: $u_0 = 1.3$, domain $[0, 50]$, periodic, $T = 2t_L$ (two crossings of the domain); SODD with minmod, $c_D = 1$.
+      \medskip
+
+      \centering
+      \setlength{\tabcolsep}{4pt}
+      \begin{tabular}{lccc}
+        \toprule
+        & \multicolumn{2}{c}{$\rho_{\max}(T)/\rho_{\max}(0)$} & $|\cE(0) - \cE(T)|/|\cE(0)|$\\
+        \cmidrule(lr){2-3}
+        Scheme & $N = 400$ & $N = 2000$ & $N = 2000$\\
+        \midrule
+        FOPD & 0.649 & 0.848 & $0.90\%$\\
+        FODD & 0.609 & 0.780 & $1.33\%$\\
+        SODD & 0.756 & 0.981 & $0.093\%$\\
+        \bottomrule
+      \end{tabular}
+
+      \medskip
+      % {\scriptsize $L^1$ error in $\rho$ at $T = 2t_L$ against the exact solution, observed order\par}
+      % \vspace{0.2em}
+      \pause
+
+      {\scriptsize
+      \setlength{\tabcolsep}{3pt}
+      \begin{tabular}{r cc cc cc}
+        \toprule
+        & \multicolumn{2}{c}{FOPD} & \multicolumn{2}{c}{FODD} & \multicolumn{2}{c}{SODD}\\
+        \cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7}
+        $N$ & error & order & error & order & error & order\\
+        \midrule
+        250  & 1.36e-1 & --   & 1.41e-1 & --   & 1.30e-1 & --  \\
+        500  & 1.26e-1 & 0.11 & 1.35e-1 & 0.07 & 8.78e-2 & 0.57\\
+        1000 & 1.08e-1 & 0.22 & 1.22e-1 & 0.14 & 3.61e-2 & 1.28\\
+        2000 & 8.31e-2 & 0.38 & 1.03e-1 & 0.25 & 1.02e-2 & 1.82\\
+        \bottomrule
+      \end{tabular}\par}
+      % \begin{itemize}
+      %   \item The discrete energy decreased at every time step for all three schemes.
+      %   \pause
+      %   \item On the fine mesh the SODD solution almost coincides with the exact one; SODD dissipates about ten times less energy than FOPD.
+      % \end{itemize}
+    \end{column}
+    \begin{column}{0.38\textwidth}
+      \centering
+      \includegraphics[width=\textwidth]{Figures_manuscript_dt/Soliton/soliton_N2000_rho.png}\\
+      {\scriptsize Density at $T = 2t_L$, $N = 2000$}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}{1D Shock Tube: $\lambda = 10^{-2}$}
+  \footnotesize
+  We take the situation of two colliding ion streams~\cite{Degond2012} on $[-0.2, 0.2]$:
+  \[
+    \rho(0,x) = 1, \qquad
+    u(0,x) =
+    \begin{cases}
+      \phantom{-}1, & x < 0,\\
+      -1, & x \ge 0,
+    \end{cases}
+  \]
+  the mesh is $N = 200$ with final time as $T = 0.2$. Neumann for $\rho, u$, periodic for $\phi$. The SODD scheme is with minmod limiter.
+  \pause
+
+  \smallskip
+  \centering
+  \includegraphics[width=0.96\textwidth]{Figures_manuscript_dt/Riemann_2/riemann2_lambda1e-2_N200.png}\par
+  \raggedright
+  \begin{itemize}
+    \item Dispersive near the shocks. FOPD scheme breakdown, so only FODD and SODD are shown.
+  \end{itemize}
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}{1D Shock Tube: $\lambda = 10^{-4}$}
+  \footnotesize
+
+  \medskip
+  \centering
+  \includegraphics[width=0.3\textwidth]{Figures_manuscript_dt/Riemann_2/riemann2_lambda1e-4_N200_rho.png}\hfill
+  \includegraphics[width=0.3\textwidth]{Figures_manuscript_dt/Riemann_2/riemann2_lambda1e-4_N200_u.png}\hfill
+  \includegraphics[width=0.3\textwidth]{Figures_manuscript_dt/Riemann_2/riemann2_lambda1e-4_N200_phi.png}
+  \raggedright
+  \pause
+  \begin{itemize}
+    \item All schemes place both shocks close to the exact positions.
+    \item FOPD oscillates behind both shocks while FODD and SODD only overshoot slightly.
+    \item Exact solution is the solution of ICE model. 
+  \end{itemize}
+  % Moved from the earlier "Robustness" version of this slide:
+  % \item FOPD fails in three cases: shock tube with $\lambda = 10^{-2}$, seven-branch test with $\lambda = 1$, plasma expansion (breakdown at $t \approx 4.25$). FODD and SODD compute all three.
+  % \item The density stays positive: seven-branch ($\lambda = 1$) minimum below $10^{-5}$ at $T = 1$; plasma expansion minimum about $3 \times 10^{-3}$ at $t = 7$.
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}{Seven-Branch Test Case: $\lambda = 1$}
+  \footnotesize
+  We take setup of~\cite{Degond2012}:
+  \[
+    \rho(0,x) = \frac{1}{\pi}\, e^{-(x-\pi)^2}, \qquad u(0,x) = \sin(2x)\cos(x), \qquad x \in [0, 2\pi],
+  \]
+  final time $T = 1$. Neumann for $\rho, u$, periodic for $\phi$. The SODD scheme is with minmod limiter. No exact solution is available. The density at the ends is $\bigO(10^{-5})$: a positivity test.
+  \pause
+
+  \smallskip
+  \centering
+  \includegraphics[width=0.3\textwidth]{Figures_manuscript_dt/Seven_Branch/sevenbranch_lambda1_N1000_rho.png}\hfill
+  \includegraphics[width=0.3\textwidth]{Figures_manuscript_dt/Seven_Branch/sevenbranch_lambda1_N1000_u.png}\hfill
+  \includegraphics[width=0.3\textwidth]{Figures_manuscript_dt/Seven_Branch/sevenbranch_lambda1_N1000_phi.png}\par
+  \raggedright
+  \begin{itemize}
+    \item Dispersive regime, $N = 1000$. FOPD scheme breakdown, so only FODD and SODD are shown.
+  \end{itemize}
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}{Seven-Branch Test Case: $\lambda = 10^{-2}$}
+  \footnotesize
+  Quasineutral regime, $N = 400$, $T = 1$: FOPD, FODD and SODD together with the initial data.
+
+  \medskip
+  \centering
+  \includegraphics[width=0.3\textwidth]{Figures_manuscript_dt/Seven_Branch/sevenbranch_lambda1e-2_N400_rho.png}\hfill
+  \includegraphics[width=0.3\textwidth]{Figures_manuscript_dt/Seven_Branch/sevenbranch_lambda1e-2_N400_u.png}\hfill
+  \includegraphics[width=0.3\textwidth]{Figures_manuscript_dt/Seven_Branch/sevenbranch_lambda1e-2_N400_phi.png}\par
+  \raggedright
+  \pause
+  \begin{itemize}
+    \item The density stays positive: for $\lambda = 1$ its minimum goes from $1.7 \times 10^{-5}$ to below $10^{-5}$ at $T = 1$; for $\lambda = 10^{-2}$ it is about $7 \times 10^{-3}$ at $T = 1$.
+  \end{itemize}
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}{Plasma Expansion: FODD}
+  \footnotesize
+  Expansion of a plasma into a region of very low density~\cite{ARUN2025}:
+  \[
+    \rho(0,x) = \frac{1}{2} - \frac{1}{\pi}\arctan(\pi x), \qquad u(0,x) = 0, \qquad x \in [-10, 40],
+  \]
+  $\lambda = 10^{-2}$, $N = 10000$, $t = 3, 5, 7$. Homogeneous Neumann for $\rho, \phi$. Dirichlet $u = 0$ outside the left end and homogeneous Neumann at the right end.
+  \pause
+
+  \smallskip
+  \centering
+  \includegraphics[width=0.28\textwidth]{Figures_manuscript_dt/Plasma_Expansion/plasmaexpansion_FODD_lambda1e-2_N10000_rho.png}\hfill
+  \includegraphics[width=0.28\textwidth]{Figures_manuscript_dt/Plasma_Expansion/plasmaexpansion_FODD_lambda1e-2_N10000_u.png}\hfill
+  \includegraphics[width=0.28\textwidth]{Figures_manuscript_dt/Plasma_Expansion/plasmaexpansion_FODD_lambda1e-2_N10000_phi.png}\par
+  \raggedright
+  \begin{itemize}
+    \item FOPD breaks down, so only FODD and SODD are shown.
+  \end{itemize}
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}{Plasma Expansion: SODD}
+  \footnotesize
+  Same setup; SODD with minmod limiter, $\rho$, $u$, $\phi$ at $t = 3, 5, 7$ together with the initial data.
+
+  \medskip
+  \centering
+  \includegraphics[width=0.3\textwidth]{Figures_manuscript_dt/Plasma_Expansion/plasmaexpansion_SODD_lambda1e-2_N10000_rho.png}\hfill
+  \includegraphics[width=0.3\textwidth]{Figures_manuscript_dt/Plasma_Expansion/plasmaexpansion_SODD_lambda1e-2_N10000_u.png}\hfill
+  \includegraphics[width=0.3\textwidth]{Figures_manuscript_dt/Plasma_Expansion/plasmaexpansion_SODD_lambda1e-2_N10000_phi.png}\par
+  \raggedright
+  \pause
+  \begin{itemize}
+    \item Both FODD and SODD capture the ion front travelling to the right.
+    \item The density stays positive; its minimum, near the right end, is about $2.5 \times 10^{-3}$ at $t = 0$ and about $3 \times 10^{-3}$ at $t = 7$.
+  \end{itemize}
+\end{frame}
+
+%=========================================================================================
+\section{Conclusions}
+%=========================================================================================
+
+\begin{frame}{Conclusions}
+  \small
+  \begin{itemize}
+    \item Two collocated finite-volume schemes for the EPB system, of first (FODD) and second (SODD) order, which keep the ion density positive, dissipate a discrete total energy and are asymptotic preserving.
+    \pause
+    \item A linerized analysis of the FOPD scheme show that it is not robust in dispersive regime which motivates density dissipation (FODD).
+    \pause
+    % \item Common structure: dissipation and source on the edges, the same logarithmic mean $\bar\rho_e$ in the convective mass flux and the source; the energy calculation of the continuous model carries over, and the semi-discrete energy decreases without any stabilisation at both orders.
+    % \item FODD: implicit density dissipation = electron part (quasineutral regime) + net-charge part (dispersive regime); energy stable under a condition on the outflow alone; controls the net charge $\rho - e^{\phi}$ by $\lambda^2$.
+    % \item SODD: minmod reconstruction, $\bigO(\Dlx^2)$ density dissipation and ARS(2,2,2); energy dissipation proved at the semi-discrete level.
+    \item In both schemes (FODD \& SODD), the implicit step is proved to be a uniquely solvable elliptic problem for $\phi$, also as $\lambda \to 0$.
+    \pause
+    \item Numerics: convergence orders of the schemes are unaffected by the quasineutral limit showing robustness of the scheme.
+    \pause
+    \item  The residual of $e^{\phi} = \rho$ behaves like $\bigO(\lambda^2)$ confirming AP property.
+    \pause
+    \item Newton iterations per step do not grow as $\lambda$ decreases confirming computational efficiency.
+    \pause
+    \item SODD keeps $98\%$ of the soliton amplitude and dissipated $10$ times less energy than FOPD showing its superiority than the other two.
+  \end{itemize}
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}{References}
+  \scriptsize
+  \begin{thebibliography}{9}
+    \bibitem{ARUN2025} K.~R.~Arun and R.~Ghorai. An asymptotic preserving scheme for the Euler--Poisson--Boltzmann system in the quasineutral limit. \emph{Comput.\ Math.\ Appl.} 185 (2025), 1--28.
+    \bibitem{ARS1997Implicit} U.~M.~Ascher, S.~J.~Ruuth and R.~J.~Spiteri. Implicit-explicit Runge--Kutta methods for time-dependent partial differential equations. \emph{Appl.\ Numer.\ Math.} 25 (1997), 151--167.
+    \bibitem{HM2004kdv} H.~Liu and M.~Slemrod. KdV dynamics in the plasma--sheath transition. \emph{Appl.\ Math.\ Lett.} 17 (2004), 401--410.
+    \bibitem{Degond2012} P.~Degond, H.~Liu, D.~Savelief and M.-H.~Vignal. Numerical approximation of the Euler--Poisson--Boltzmann model in the quasineutral limit. \emph{J.\ Sci.\ Comput.} 51 (2012), 59--86.
+    \bibitem{GPP1966Selfsimilar} A.~V.~Gurevich, L.~V.~Pariiskaya and L.~P.~Pitaevskii. Self-similar motion of rarefied plasma. \emph{Sov.\ Phys.\ JETP} 22 (1966), 449.
+    \bibitem{M2003Expansion} P.~Mora. Plasma expansion into a vacuum. \emph{Phys.\ Rev.\ Lett.} 90 (2003), 185002.
+    \bibitem{WT1966Solitary} H.~Washimi and T.~Taniuti. Propagation of ion-acoustic solitary waves of small amplitude. \emph{Phys.\ Rev.\ Lett.} 17 (1966), 996--998.
+    \bibitem{B2005Propulsion} I.~D.~Boyd. Numerical modeling of spacecraft electric propulsion thrusters. \emph{Prog.\ Aerosp.\ Sci.} 41 (2005), 669--687.
+    % \bibitem{PR2000Implicit} L.~Pareschi and G.~Russo. Implicit-explicit Runge--Kutta schemes for stiff systems of differential equations. In \emph{Recent Trends in Numerical Analysis}, Nova Science (2000), 269--289.
+    % \bibitem{T2003Entropy} E.~Tadmor. Entropy stability theory for difference approximations of nonlinear conservation laws and related time-dependent problems. \emph{Acta Numer.} 12 (2003), 451--512.
+  \end{thebibliography}
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}[plain]
+  \centering
+  \vfill
+  {\Huge Thank you.}\\[1.2em]
+  \vfill
+\end{frame}
+
+%=========================================================================================
+% BACKUP FRAMES (not counted in the total frame number)
+%=========================================================================================
+\appendix
+\newcounter{finalframe}
+\setcounter{finalframe}{\value{framenumber}}
+\section{Appendix}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}[label=bk-contents]{Appendix: Contents}
+  \scriptsize
+  \textbf{Continuous model}
+  \begin{itemize}
+    \item \hyperlink{bk-cont-energy}{Proof idea of the continuous energy identity}
+  \end{itemize}
+  \textbf{First-order schemes}
+  \begin{itemize}
+    \item \hyperlink{bk-fo-pot}{Proof of Theorem~\ref*{thm:fo_semi_energy} (potential energy)}
+    \item \hyperlink{bk-fo-kin}{Proof of Theorem~\ref*{thm:fo_semi_energy} (kinetic energy)}
+    \item \hyperlink{bk-fopd-identities}{Discrete energy identities behind the FOPD theorem}
+    \item \hyperlink{bk-fopd-combine}{Combining the two identities}
+    \item \hyperlink{bk-linearised}{Linearised analysis of the first-order schemes}
+    \item \hyperlink{bk-explicit-dd}{An explicit density dissipation}
+    \item \hyperlink{bk-qmu}{From ($Q_{\mathrm{DD}}$) to ($Q_\mu$)}
+    \item \hyperlink{bk-el-fodd}{Implicit step of FODD as an Euler--Lagrange equation}
+    \item \hyperlink{bk-dt-fodd}{Time step of FODD}
+  \end{itemize}
+  \textbf{Second-order scheme}
+  \begin{itemize}
+    \item \hyperlink{bk-dt-sodd}{Time step of SODD}
+  \end{itemize}
+  \textbf{Numerical results}
+  \begin{itemize}
+    \item \hyperlink{bk-simple-wave}{Quasineutral simple wave}
+    \item \hyperlink{bk-soliton}{Soliton energy and $L^1$ error}
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[label=bk-cont-energy]{Appendix: Proof Idea of the Continuous Energy Identity}
+  \footnotesize
+  \setlength{\abovedisplayskip}{4pt}\setlength{\belowdisplayskip}{4pt}
+  Following~\cite[Prop.~2.2]{ARUN2025}: test the mass equation with $\phi$ and the momentum equation with $u$.
+  \begin{block}{1. Potential energy: mass equation $\times\,\phi$}
+    Poisson gives $\rho = e^{\phi} - \lambda^2\d_x^2\phi$, hence $\phi\,\d_t\rho = \phi\,\d_t e^{\phi} - \lambda^2\phi\,\d_t\d_x^2\phi$, with
+    \[
+      \phi\,\d_t e^{\phi} = \d_t\bigl((\phi - 1)e^{\phi}\bigr), \qquad
+      -\lambda^2\phi\,\d_t\d_x^2\phi = \d_t\Bigl(\tfrac{\lambda^2}{2}(\d_x\phi)^2\Bigr) - \lambda^2\d_x\bigl(\phi\,\d_t\d_x\phi\bigr).
+    \]
+    \[
+      \Longrightarrow\quad \d_t\Bigl(\tfrac{\lambda^2}{2}(\d_x\phi)^2 + (\phi - 1)e^{\phi}\Bigr) - \lambda^2\d_x\bigl(\phi\,\d_t\d_x\phi\bigr) = -\phi\,\d_x(\rho u).
+    \]
+  \end{block}
+  \begin{block}{2. Kinetic energy: momentum equation $\times\,u$}
+    Subtract $\tfrac12u^2\bigl(\d_t\rho + \d_x(\rho u)\bigr) = 0$:
+    \[
+      \d_t\Bigl(\tfrac12\rho u^2\Bigr) + \d_x\Bigl(\tfrac12\rho u^3\Bigr) = -\rho u\,\d_x\phi.
+    \]
+  \end{block}
+  \begin{block}{3. Add: the sources combine into a flux}
+    $\phi\,\d_x(\rho u) + \rho u\,\d_x\phi = \d_x(\rho\phi u)$. This mass-flux/source duality is what the discrete schemes reproduce.
+  \end{block}
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}[label=bk-fo-pot]{Appendix: proof of Theorem~\ref{thm:fo_semi_energy} (potential energy)}
+  \footnotesize
+  \setlength{\abovedisplayskip}{4pt}\setlength{\belowdisplayskip}{4pt}
+      Differentiating the functional
+      \[
+        \cE^{\textup{pot}} = \frac{\lambda^2}{2} \sum_e \Dlx \left((\partial_{\cE}\phi)_e\right)^2 + \sum_i \Dlx\, e^{\phi_i}(\phi_i - 1)
+      \]
+      with respect to $t$, using the identity
+      $\frac{\dd}{\dd t}\left[e^{\phi}(\phi - 1)\right] = \phi\, \frac{\dd}{\dd t}\left[e^{\phi}\right]$,
+      followed by the duality and $(p, \Delta_{\cM}q)_{\cM} = -(\partial_{\cE}p, \partial_{\cE}q)_{\cE}$, and finally invoking the discrete Poisson equation, one obtains
+      \begin{align*}
+        \frac{\dd}{\dd t} \cE^{\textup{pot}} &= \sum_i \Dlx\, \phi_i\, e^{\phi_i} \frac{\dd \phi_i}{\dd t} + \lambda^2 \Dlx \sum_e (\partial_{\cE}\phi)_e \frac{\dd}{\dd t}(\partial_{\cE}\phi)_e \\
+        &= \sum_i \Dlx\, \phi_i \left[e^{\phi_i} \frac{\dd \phi_i}{\dd t} - \lambda^2 \Bigl(\Delta_{\cM} \frac{\dd \phi}{\dd t}\Bigr)_i\right] \\
+        &= \sum_i \Dlx\, \phi_i \left[e^{\phi_i} \frac{\dd \phi_i}{\dd t} + \frac{\dd \rho_i}{\dd t} - \frac{\dd \phi_i}{\dd t} e^{\phi_i}\right] \\
+        &= -\sum_i \Dlx\, \phi_i (\divm F)_i \\
+        &= \Dlx \sum_e (\partial_{\cE}\phi)_e F_e. \tag{A}
+      \end{align*}
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}[label=bk-fo-kin]{Appendix: proof of Theorem~\ref{thm:fo_semi_energy} (kinetic energy)}
+  \footnotesize
+      We next evaluate the temporal derivative of the discrete kinetic energy. We start from the identity
+      $\frac{\dd}{\dd t}\bigl(\frac12 \rho u^2\bigr) = u\, \frac{\dd}{\dd t}(\rho u) - \frac12 u^2\, \frac{\dd \rho}{\dd t}$,
+      and invoke the mass and momentum equations together with two applications of the duality. Subsequently, we use the discrete relation
+      $\Dlx (\partial_{\cE} u^2)_e = (u_i + u_{\ip})\, \delta u_e$,
+      which follows from applying the discrete product rule to $u^2$ and get
+      \[
+        \frac{\dd}{\dd t} \cE^{\textup{kin}} = \sum_i \Dlx\, u_i S_i + \sum_e \delta u_e \Bigl[G_e - \tfrac12 F_e (u_i + u_{\ip})\Bigr]. \tag{B}
+      \]
+      Using the upwind flux, the expression in the brackets can be evaluated to get
+      \[
+        G_e - \frac12 F_e (u_i + u_{\ip}) = F_e \Bigl[u^{\textup{up}}_e - \frac12 (u_i + u_{\ip})\Bigr] = -\frac12 |F_e|\, \delta u_e,
+      \]
+      and hence the second sum in (B) is non-positive.
+
+      By Lemma~\ref{lem:source-pair}, the first sum in (B) is $-\Dlx \sum_e \bar{\rho}_e \{u\}_e (\partial_{\cE}\phi)_e$. Adding (A) and using the expression $F_e - \bar{\rho}_e \{u\}_e = -Q_e$ leads to
+      \[
+        \Dlx \sum_e (\partial_{\cE}\phi)_e F_e - \Dlx \sum_e \bar{\rho}_e \{u\}_e (\partial_{\cE}\phi)_e = -\Dlx \sum_e (\partial_{\cE}\phi)_e Q_e,
+      \]
+      which gives the dissipation in Theorem~\ref{thm:fo_semi_energy}. \hfill$\square$
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}[label=bk-fopd-identities]{Appendix: discrete energy identities behind the FOPD theorem}
+  \footnotesize
+  \begin{lemma}[Discrete Potential-Energy Identity \cite{ARUN2025}]
+    \label{lem:pot_id}
+    Any solution of the fully-discrete scheme satisfies
+    \[
+      \frac{\cE^{\textup{pot},n+1} - \cE^{\textup{pot},n}}{\Dlt} + \frac{\cR^{\textup{pot}}}{\Dlt} = \Dlx \sum_e (\partial_{\cE}\phi^{n+1})_e F^{n+1}_e,
+    \]
+    where, with $\psi_i := \phi^{n+1}_i - \phi^n_i$,
+    \[
+      \cR^{\textup{pot}} = \frac{\lambda^2}{2} \Dlx \sum_e \bigl((\partial_{\cE}\psi)_e\bigr)^2 + \sum_i \Dlx\, e^{\phi^n_i} \bigl(e^{\psi_i} - \psi_i - 1\bigr) \geq 0.
+    \]
+  \end{lemma}
+  \begin{lemma}[Discrete Kinetic-Energy Identity \cite{ARUN2025}]
+    Any solution of the fully-discrete scheme satisfies
+    \[
+      \frac{\cE^{\textup{kin},n+1} - \cE^{\textup{kin},n}}{\Dlt} + \frac12 \sum_e |F^{n+1}_e| (\delta u^n_e)^2 = \frac{1}{2\Dlt} \sum_i \Dlx\, \rho^{n+1}_i (u^{n+1}_i - u^n_i)^2 - \Dlx \sum_e \bar{\rho}^n_e \{u^n\}_e (\partial_{\cE}\phi^{n+1})_e.
+    \]
+  \end{lemma}
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}[label=bk-fopd-combine]{Appendix: combining the two identities}
+  \small
+  Adding both, the $\eta$-term of $F$ gives
+  \[
+    \frac{\cE^{n+1}_h - \cE^n_h}{\Dlt} + \frac12\sum_e|F^{n+1}_e|(\delta u^n_e)^2 + \Dlt\Dlx\sum_e\eta_e\bigl((\partial_{\cE}\phi^{n+1})_e\bigr)^2 \le \frac{1}{2\Dlt}\sum_i\Dlx\,\rho^{n+1}_i(u^{n+1}_i - u^n_i)^2 .
+  \]
+  Right-hand side: source part $\le \Dlt\Dlx\sum_e\frac{(\bar\rho^n_e)^2}{\check\rho^{n+1}_e}\bigl((\partial_{\cE}\phi^{n+1})_e\bigr)^2$ (absorbed by (H)), convective part $\le \frac14\sum_e|F_e|(\delta u^n_e)^2$ (absorbed by upwinding, using (CFL)).
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}[label=bk-linearised]{Appendix: linearised analysis of the first-order schemes}
+  \small
+  $\rho = 1 + r$, $u = u_0 + v$ ($u_0 > 0$), $\phi$ small, $e^{\phi} \approx 1 + \phi$, $\eta_e \equiv \eta$; $\alpha = \Dlt/\Dlx$, $\xi = u_0\alpha$, $s = \sin^2(\vartheta/2)$, $\chi_\vartheta = (1 + 4s\lambda^2/\Dlx^2)^{-1}$:
+  \[
+    M(\vartheta) = \frac{1}{D_\vartheta}\begin{pmatrix} 1 - \mathrm{i}\xi\sin\vartheta & -\mathrm{i}\alpha\sin\vartheta\\ -\mathrm{i}\alpha\sin\vartheta\,\chi_\vartheta(1 - \mathrm{i}\xi\sin\vartheta) & a_\vartheta D_\vartheta - \alpha^2\sin^2\vartheta\,\chi_\vartheta\end{pmatrix},
+  \]
+  with $D_\vartheta = 1 + 4s\eta\alpha^2\chi_\vartheta$ and $a_\vartheta = 1 - 2\xi s - \mathrm{i}\xi\sin\vartheta$ (amplification matrix for $(\hat r, \hat v)$).
+  \begin{itemize}
+    \item $\lambda \gg \Dlx$: $\chi_\vartheta \to 0$ and $M(\vartheta)$ becomes upper triangular; the density mode is amplified once $u_0\lambda > \sqrt{2\eta}\,\Dlx$.
+    \item $\lambda = \bigO(\Dlx)$: the instability disappears; the density is stabilised through its coupling to the upwinded velocity.
+    \item $\lambda \ll \Dlx$: $\chi_\vartheta \to 1$, and $Q$ reduces to a numerical diffusion of the density with coefficient $\eta\Dlt$.
+    \item FODD: $\kappa$ adds $4s\kappa\Dlt/\Dlx^2$ to $D_\vartheta$; $(1 + 4s\kappa\Dlt/\Dlx^2)^2 \ge 1 + \xi^2\sin^2\vartheta$ for all $\vartheta$ if $2\kappa\Dlt/\Dlx^2 \ge \xi^2$, i.e.\ $\kappa \ge \frac12u_0^2\Dlt$.
+  \end{itemize}
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}[label=bk-explicit-dd]{Appendix: an explicit density dissipation}
+  \small
+  With the density jump taken at $t^n$, the dissipation identity fails (the Poisson equation ties $\rho^n$ to $\phi^n$, not to $\phi^{n+1}$); energy stability is restored under a parabolic restriction.
+  \begin{proposition}
+    Let $Q_e = \eta_e \Dlt (\partial_{\cE}\phi^{n+1})_e + \kappa (\partial_{\cE}\rho^n)_e$ with $\kappa \geq 0$ constant, let the Poisson equation hold at levels $n$ and $n+1$, and let $\hat{\rho}^n_e := \mathrm{LM}(e^{\phi^n_i}, e^{\phi^n_{\ip}})$. Suppose that (CFL$_\theta$) holds, (H$_\theta$) holds with $\mu_e := \eta_e \Dlt + \frac12 \kappa \hat{\rho}^n_e$, and that
+    \[
+      \frac{2\kappa \Dlt}{\Dlx^2} \bigl(\hat{\rho}^n_{\imh} + \hat{\rho}^n_{\iph}\bigr) \leq \min\bigl(e^{\phi^n_i}, e^{\phi^{n+1}_i}\bigr) \quad \text{at every cell,} \qquad \frac{4\kappa \Dlt}{\Dlx^2} \leq 1. \tag{P}
+    \]
+    Then $\cE^{n+1}_h \leq \cE^n_h$.
+  \end{proposition}
+  \textbf{Proof idea.} With $h = \phi^{n+1} - \phi^n$, the cross terms leave $-\frac{\kappa\Dlt}{2}\Dlx\sum_e\hat\rho^n_e((\partial_{\cE}h)_e)^2 - \frac{\kappa\Dlt\lambda^2}{2}\norm{\Delta_{\cM}h}^2_{\cM}$, which (P) bounds by the electron and field parts of $\cR^{\textup{pot}}$.
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}[label=bk-qmu]{Appendix: from ($Q_{\mathrm{DD}}$) to ($Q_\mu$)}
+  \footnotesize
+  \setlength{\abovedisplayskip}{3pt}\setlength{\belowdisplayskip}{3pt}
+  All quantities at $t^{n+1}$, $e = \iph$. Start from
+  \[
+    Q_e = \eta_e\Dlt\,(\partial_{\cE}\phi)_e + \nu_e(\partial_{\cE}e^{\phi})_e + \kappa(\partial_{\cE}\rho)_e . \tag{$Q_{\mathrm{DD}}$}
+  \]
+  \textbf{Step 1 (electron density as a jump of $\phi$).} With $\mathrm{LM}(a,b) = \frac{b-a}{\log b - \log a}$, $a = e^{\phi_i}$, $b = e^{\phi_{\ip}}$:
+  \[
+    (\partial_{\cE}e^{\phi})_e = \frac{e^{\phi_{\ip}} - e^{\phi_i}}{\Dlx} = \mathrm{LM}\bigl(e^{\phi_i}, e^{\phi_{\ip}}\bigr)\,\frac{\phi_{\ip} - \phi_i}{\Dlx} = \hat\rho_e(\partial_{\cE}\phi)_e
+  \]
+  (exact; if $\phi_i = \phi_{\ip}$ both sides vanish).
+
+  \textbf{Step 2 (ion density through the Poisson equation).} $\rho_i = e^{\phi_i} - \lambda^2(\Delta_{\cM}\phi)_i$ in every cell, so
+  \[
+    \kappa(\partial_{\cE}\rho)_e = \underbrace{\kappa\hat\rho_e(\partial_{\cE}\phi)_e}_{\text{electron part}} \;\underbrace{-\;\kappa\lambda^2(\partial_{\cE}\Delta_{\cM}\phi)_e}_{\text{net-charge part } \kappa(\partial_{\cE}(\rho - e^{\phi}))_e}.
+  \]
+  \textbf{Step 3 (collect the $\partial_{\cE}\phi$ terms).}
+  \[
+    Q_e = \bigl(\eta_e\Dlt + \nu_e\hat\rho_e + \kappa\hat\rho_e\bigr)(\partial_{\cE}\phi)_e - \kappa\lambda^2(\partial_{\cE}\Delta_{\cM}\phi)_e
+    = \mu_e(\partial_{\cE}\phi)_e - \kappa\lambda^2(\partial_{\cE}\Delta_{\cM}\phi)_e \tag{$Q_\mu$}
+  \]
+  with exactly the choice $\mu_e = \eta_e\Dlt + (\nu_e + \kappa)\hat\rho_e$.
+  \textbf{Remarks.} $\mu_e \geq 0$ since $\eta_e, \nu_e, \kappa \geq 0$ and $\hat\rho_e > 0$. The equivalence is exact when $\hat\rho_e$ is taken at $t^{n+1}$ and the Poisson equation holds at $t^{n+1}$; the linearised variant uses $\hat\rho^n_e$ in $\mu_e$, which changes $Q_e$ by $(\nu_e + \kappa)(\hat\rho^n_e - \hat\rho_e)(\partial_{\cE}\phi)_e = \bigO((\nu_e + \kappa)\Dlt)$. SODD is the case $\eta_e = \nu_e = 0$, $\kappa = c_D\Dlx^2$: $Q_e = \kappa(\partial_{\cE}\rho)_e$ with $\mu_e = \kappa\hat\rho_e$.
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}[label=bk-el-fodd]{Appendix: implicit step of FODD as an Euler--Lagrange equation}
+  \footnotesize
+  \setlength{\abovedisplayskip}{3pt}\setlength{\belowdisplayskip}{3pt}
+  \textbf{1. The equation for $\phi = \phi^{n+1}$.} Linearised variant: $Q_e = \mu_e(\partial_{\cE}\phi)_e - \kappa\lambda^2(\partial_{\cE}\Delta_{\cM}\phi)_e$. With $F = \bar\rho^n\{u^n\} - Q$ and $\divm\partial_{\cE} = \Delta_{\cM}$, the mass update gives
+  \[
+    \rho^{n+1} = \rho^* + \Dlt\,\divm Q = \rho^* + \Dlt\,\divm(\mu\,\partial_{\cE}\phi) - \kappa\lambda^2\Dlt\,\Delta^2_{\cM}\phi ,
+  \]
+  and inserting the Poisson equation $\rho^{n+1} = e^{\phi} - \lambda^2\Delta_{\cM}\phi$ gives
+  \[
+    e^{\phi} - \lambda^2\Delta_{\cM}\phi - \Dlt\,\divm(\mu\,\partial_{\cE}\phi) + \kappa\lambda^2\Dlt\,\Delta^2_{\cM}\phi = \rho^* . \tag{E}
+  \]
+  \textbf{2. First variation of $\cJ$ in a direction $\psi$:}
+  \[
+    \tfrac{\dd}{\dd\varepsilon}\cJ(\phi + \varepsilon\psi)\big|_{\varepsilon = 0}
+    = (e^{\phi}, \psi)_{\cM} + \lambda^2(\partial_{\cE}\phi, \partial_{\cE}\psi)_{\cE} + \Dlt(\mu\,\partial_{\cE}\phi, \partial_{\cE}\psi)_{\cE} + \kappa\lambda^2\Dlt(\Delta_{\cM}\phi, \Delta_{\cM}\psi)_{\cM} - (\rho^*, \psi)_{\cM}.
+  \]
+  Duality $(v, \partial_{\cE}\psi)_{\cE} = -(\divm v, \psi)_{\cM}$, for $v = \lambda^2\partial_{\cE}\phi$ and $v = \Dlt\,\mu\,\partial_{\cE}\phi$, and self-adjointness $(\Delta_{\cM}\phi, \Delta_{\cM}\psi)_{\cM} = (\Delta^2_{\cM}\phi, \psi)_{\cM}$ turn this into
+  \[
+    \tfrac{\dd}{\dd\varepsilon}\cJ(\phi + \varepsilon\psi)\big|_{\varepsilon = 0} = \bigl(\text{LHS of (E)} - \rho^*,\ \psi\bigr)_{\cM},
+  \]
+  which vanishes for every $\psi$ if and only if (E) holds: (E) is $\nabla\cJ(\phi) = 0$.
+
+  \textbf{3. Second variation:} $\tfrac{\dd^2}{\dd\varepsilon^2}\cJ(\phi + \varepsilon\psi) = \sum_i\Dlx\,e^{\phi_i}\psi_i^2 + \lambda^2\norm{\partial_{\cE}\psi}^2_{\cE} + \Dlt\Dlx\sum_e\mu_e(\partial_{\cE}\psi)_e^2 + \kappa\lambda^2\Dlt\norm{\Delta_{\cM}\psi}^2_{\cM} > 0$ for $\psi \neq 0$, since $\mu_e, \kappa \geq 0$. So $\cJ$ is strictly convex for every $\lambda \geq 0$: (E) has at most one solution, and the Newton Jacobian is symmetric positive definite.
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}[label=bk-dt-fodd]{Appendix: time step of FODD}
+  \footnotesize
+  \setlength{\abovedisplayskip}{3pt}\setlength{\belowdisplayskip}{3pt}
+  \textbf{Goal:} enforce (CFL$_\theta$), $b_i = \frac{\Dlt}{\Dlx}\sum_{e \in \cN(i)} F^+_{i,e} \le \theta\rho^n_i$: only the mass \emph{leaving} $K_i$ is limited, so $\rho^{n+1}_i \ge (1-\theta)\rho^n_i$.
+
+  \vfill
+  \textbf{Step 1 (split the flux):} $F_e = \tilde F_e - \eta_e\Dlt\,(\partial_{\cE}\phi^{n+1})_e$ with $\tilde F_e = \bar\rho^n_e\{u^n\}_e - \kappa(\partial_{\cE}\rho^n)_e$, so
+  \[
+    F^+_{i,e} \le \tilde F^+_{i,e} + \eta_e\Dlt\,|(\partial_{\cE}\phi)_e| .
+  \]
+  \vfill
+  \textbf{Step 2 (quadratic in $\alpha = \Dlt/\Dlx$):} the dissipation part carries its own $\Dlt$, hence
+  \[
+    b_i \le A_i\alpha + C_i\alpha^2, \qquad A_i = \sum_{e \in \cN(i)} \tilde F^+_{i,e}, \quad C_i = \Dlx\sum_{e \in \cN(i)} \eta_e\,|(\partial_{\cE}\phi^n)_e| ,
+  \]
+  with $\phi^{n+1}$ replaced by $\phi^n$ to make the bound explicit.
+
+  \vfill
+  \textbf{Step 3 (positive root):} $C_i\alpha^2 + A_i\alpha \le \theta\rho^n_i$ holds for
+  \[
+    \alpha \le \alpha_i := \frac{2\theta\rho^n_i}{A_i + \sqrt{A_i^2 + 4\theta C_i\rho^n_i}} \qquad (\to \theta\rho^n_i/A_i \text{ as } C_i \to 0).
+  \]
+  % \begin{block}{In the code}
+  %   $\theta = \frac12$, $\eta_e = (\bar\rho^n_e)^2/\check\rho^n_e$ (explicit choice for (H$_\theta$)), $\kappa^n = \frac{\Dlx}{2}\max_i|u^n_i|$, and $\Dlt = 0.9\,\Dlx\min_i\alpha_i$.
+  %   After the step, $r = \max_i b_i/(\theta\rho^n_i)$ is recomputed with the actual $F^{n+1}$; if $r > 1$ the step is repeated with $\Dlt/r$.
+  % \end{block}
+  % \textbf{Why no collapse:} at a local minimum of $\rho$ the density-dissipation flux is an inflow and does not enter $b_i$. No bound contains $\lambda$.
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}[label=bk-dt-sodd]{Appendix: time step of SODD}
+  \footnotesize
+  \setlength{\abovedisplayskip}{3pt}\setlength{\belowdisplayskip}{3pt}
+  $\Dlt = \min(\Dlt_1, \Dlt_2)$, both evaluated at $t^n$ from the cell values.
+
+  \textbf{Bound 1 (positivity, (CFL$_\theta$) with $\theta = \frac15$):} with the IMEX stage coefficient $\eta_e = \gamma\bar\rho^n_e$ ($\gamma = 1 - 1/\sqrt2$), $\tilde F_e = \bar\rho^n_e\{u^n\}_e - c_D\Dlx^2(\partial_{\cE}\rho^n)_e$, $A_i = \sum_{e \in \cN(i)}\tilde F^+_{i,e}$ and $C_i = \Dlx\sum_{e \in \cN(i)}\eta_e|(\partial_{\cE}\phi^n)_e|$,
+  \[
+    \frac{\Dlt_1}{\Dlx} = \min_i \frac{2\theta\rho^n_i}{A_i + \sqrt{A_i^2 + 4\theta C_i\rho^n_i}} .
+  \]
+  \textbf{Bound 2 (distance travelled in one step):} an implicit stage changes the velocity by $\gamma\Dlt\,g_i$, $g_i = \max_{e \in \cN(i)}|(\partial_{\cE}\phi^n)_e|$ (cf.\ $q^{(k)} = q^{(k)}_* + \gamma\Dlt\,S^{(k)}$); an ion advected with $u_i$ should move at most $\mathrm{CFL}\,\Dlx$:
+  \[
+    \bigl(|u^n_i| + \gamma\Dlt\,g_i\bigr)\Dlt \le \mathrm{CFL}\,\Dlx
+    \;\Longrightarrow\;
+    \Dlt_2 = \min_i \frac{2\,\mathrm{CFL}\,\Dlx}{|u^n_i| + \sqrt{|u^n_i|^2 + 4\gamma\,\mathrm{CFL}\,\Dlx\,g_i}} .
+  \]
+  Both sides are lengths. $\Dlt_2 = \bigO(\Dlx)$ if $|u|$ is bounded away from zero, $\bigO(\Dlx^{1/2})$ at rest (hence the drift $u = 0.2$ in the smooth test).
+  \begin{block}{Settings}
+    $\mathrm{CFL} = 0.4$ for the smooth, soliton and simple-wave tests; for the others $\Dlt = \Dlt_1$. If a stage gives $\rho \le 0$, the step is repeated with $\Dlt/2$; a run stops if $\Dlt < 10^{-5}\Dlx$.
+    No fully-discrete energy proof for SODD: the IMEX stages fix $\eta_e/\bar\rho_e = \gamma$; energy decay is observed numerically.
+  \end{block}
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+% \begin{frame}{Appendix: smooth problem, quasineutral residual, Newton iterations, energy}
+%   \footnotesize
+%   \centering
+%   $N = 200$, $T = 1$: residual $\norm{e^{\phi} - \rho}_\infty$ at $T$, maximum number of Newton iterations per step (summed over the elliptic solves of the step), energy change $\Delta\cE = \cE(T) - \cE(0)$.\\[0.6em]
+%   \setlength{\tabcolsep}{4pt}
+%   \begin{tabular}{c ccc ccc ccc}
+%     \toprule
+%     & \multicolumn{3}{c}{FOPD} & \multicolumn{3}{c}{FODD} & \multicolumn{3}{c}{SODD} \\
+%     \cmidrule(lr){2-4} \cmidrule(lr){5-7} \cmidrule(lr){8-10}
+%     $\lambda$ & $\norm{e^{\phi} - \rho}_\infty$ & iter & $\Delta\cE$
+%               & $\norm{e^{\phi} - \rho}_\infty$ & iter & $\Delta\cE$
+%               & $\norm{e^{\phi} - \rho}_\infty$ & iter & $\Delta\cE$ \\
+%     \midrule
+%     $1$       & 1.19e-01 & 2 & -4.78e-04 & 1.10e-01 & 3 & -1.54e-03 & 1.11e-01 & 4 & -2.84e-04 \\
+%     $10^{-1}$ & 6.61e-03 & 3 & -3.11e-03 & 4.68e-03 & 3 & -7.47e-03 & 7.37e-03 & 6 & -7.85e-04 \\
+%     $10^{-2}$ & 6.30e-05 & 3 & -3.39e-03 & 4.47e-05 & 3 & -7.99e-03 & 8.64e-05 & 6 & -8.41e-04 \\
+%     $10^{-3}$ & 6.30e-07 & 3 & -3.40e-03 & 4.46e-07 & 3 & -8.00e-03 & 8.67e-07 & 6 & -8.41e-04 \\
+%     $10^{-4}$ & 6.30e-09 & 3 & -3.40e-03 & 4.46e-09 & 3 & -8.00e-03 & 8.67e-09 & 6 & -8.41e-04 \\
+%     $10^{-5}$ & 6.30e-11 & 3 & -3.40e-03 & 4.46e-11 & 3 & -8.00e-03 & 8.67e-11 & 6 & -8.41e-04 \\
+%     $10^{-6}$ & 6.30e-13 & 3 & -3.40e-03 & 4.46e-13 & 3 & -8.00e-03 & 8.67e-13 & 6 & -8.41e-04 \\
+%     \bottomrule
+%   \end{tabular}
+%   \\[0.8em]
+%   \raggedright
+%   FODD dissipates the most energy ($\approx -8.0 \times 10^{-3}$ for small $\lambda$), SODD the least ($\approx -8.4 \times 10^{-4}$).
+% \end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}[label=bk-simple-wave]{Appendix: quasineutral simple wave}
+  \footnotesize
+  $u(0,x) = 0.2\sin(2\pi x)$, $\rho(0,x) = e^{u(0,x)}$ on $[0,1]$ (Riemann invariant $u - \log\rho = 0$), periodic, $T = 0.3$; SODD with minmod, $c_D = 1$.
+  \medskip
+  \begin{columns}[T]
+    \begin{column}{0.36\textwidth}
+      \centering
+      $\norm{e^{\phi} - \rho}_{L^1}$ at $T$, $N = 400$\\[0.3em]
+      \begin{tabular}{cccc}
+        \toprule
+        $\lambda$ & FOPD & FODD & SODD \\
+        \midrule
+        $1$       & 2.62e-01 & 2.61e-01 & 2.62e-01 \\
+        $10^{-1}$ & 4.40e-02 & 4.40e-02 & 4.42e-02 \\
+        $10^{-2}$ & 5.82e-04 & 5.82e-04 & 5.82e-04 \\
+        $10^{-3}$ & 5.95e-06 & 5.95e-06 & 5.86e-06 \\
+        $10^{-4}$ & 5.96e-08 & 5.96e-08 & 5.86e-08 \\
+        $10^{-5}$ & 5.96e-10 & 5.96e-10 & 5.86e-10 \\
+        $10^{-6}$ & 5.96e-12 & 5.96e-12 & 5.86e-12 \\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+    \begin{column}{0.62\textwidth}
+      \centering
+      $L^1$ error in $\rho$ against the exact ICE solution, $\lambda = 10^{-4}$\\[0.3em]
+      \begin{tabular}{c cc cc cc}
+        \toprule
+        $N$ & FOPD & order & FODD & order & SODD & order \\
+        \midrule
+        100  & 2.685e-03 & --   & 2.685e-03 & --   & 2.061e-04 & --   \\
+        200  & 1.328e-03 & 1.02 & 1.328e-03 & 1.02 & 5.204e-05 & 1.99 \\
+        400  & 6.606e-04 & 1.01 & 6.606e-04 & 1.01 & 1.314e-05 & 1.99 \\
+        800  & 3.294e-04 & 1.00 & 3.294e-04 & 1.00 & 3.350e-06 & 1.97 \\
+        1600 & 1.645e-04 & 1.00 & 1.645e-04 & 1.00 & 8.815e-07 & 1.93 \\
+        \bottomrule
+      \end{tabular}
+      \\[0.5em]
+      \raggedright
+      Residual $\bigO(\lambda^2)$ from $\lambda = 10^{-3}$ on; the three schemes give almost the same residual for every $\lambda$.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+\begin{frame}[label=bk-soliton]{Appendix: soliton energy and $L^1$ error}
+  \small
+  \begin{columns}[c]
+    \begin{column}{0.45\textwidth}
+      \centering
+      \includegraphics[height=5.4cm]{Figures_manuscript_dt/Soliton/soliton_energy_N2000.png}\\
+      {\scriptsize Relative energy change, $N = 2000$, $\cE(0) \approx -47.5$}
+    \end{column}
+    \begin{column}{0.53\textwidth}
+      \centering
+      $L^1$ error in $\rho$ at $T = 2t_L$\\[0.3em]
+      \begin{tabular}{c ccc}
+        \toprule
+        $N$ & FOPD & FODD & SODD \\
+        \midrule
+        250  & 1.361e-01 & 1.408e-01 & 1.300e-01 \\
+        500  & 1.259e-01 & 1.346e-01 & 8.780e-02 \\
+        1000 & 1.081e-01 & 1.222e-01 & 3.608e-02 \\
+        2000 & 8.315e-02 & 1.029e-01 & 1.021e-02 \\
+        \bottomrule
+      \end{tabular}
+      \\[0.6em]
+      \raggedright
+      Over two crossings the error is dominated by the loss of amplitude and the phase lag. Density peaks at $N = 2000$: $x \approx 23.4$ (FOPD), $22.6$ (FODD), $24.9$ (SODD).
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%-----------------------------------------------------------------------------------------
+% \begin{frame}{Appendix: shock tube with $\lambda = 10^{-2}$}
+%   \small
+%   \centering
+%   \includegraphics[width=0.95\textwidth]{Figures_manuscript_dt/Riemann_2/riemann2_lambda1e-2_N200.png}\\
+%   {\scriptsize $\rho$, $u$, $\phi$ at $T = 0.2$, $N = 200$, FODD and SODD (minmod)}
+%   \medskip
+%   \raggedright
+%   \begin{itemize}
+%     \item FOPD does not give a usable solution for $\lambda = 10^{-2}$.
+%     \item Both schemes produce sharp density peaks just behind the two shocks, followed by oscillations that decay towards $x = 0$; the SODD peaks and oscillations are higher, those of FODD are smoothed by its larger numerical dissipation.
+%   \end{itemize}
+% \end{frame}
+
+% %-----------------------------------------------------------------------------------------
+% \begin{frame}{Appendix: seven-branch test case, $\lambda = 1$}
+%   \small
+%   \centering
+%   \includegraphics[width=0.32\textwidth]{Figures_manuscript_dt/Seven_Branch/sevenbranch_lambda1_N1000_rho.png}\hfill
+%   \includegraphics[width=0.32\textwidth]{Figures_manuscript_dt/Seven_Branch/sevenbranch_lambda1_N1000_u.png}\hfill
+%   \includegraphics[width=0.32\textwidth]{Figures_manuscript_dt/Seven_Branch/sevenbranch_lambda1_N1000_phi.png}\\
+%   {\scriptsize $\rho(0,x) = \frac{1}{\pi}e^{-(x-\pi)^2}$, $u(0,x) = \sin(2x)\cos(x)$ on $[0, 2\pi]$; $\rho$ (axis cut at $0.4$), $u$, $\phi$ at $T = 1$, $N = 1000$}
+%   \raggedright
+%   \begin{itemize}
+%     \item FOPD does not give a usable solution; the side peaks of SODD are higher and narrower than those of FODD.
+%     \item Density minimum from about $1.7 \times 10^{-5}$ at $t = 0$ to below $10^{-5}$ at $T = 1$, positive throughout.
+%   \end{itemize}
+% \end{frame}
+
+%-----------------------------------------------------------------------------------------
+% \begin{frame}{Appendix: plasma expansion, FODD and SODD}
+%   \small
+%   \centering
+%   \includegraphics[height=4.6cm]{Figures_manuscript_dt/Plasma_Expansion/plasmaexpansion_FODD_lambda1e-2_N10000_rho.png}\hspace{1.5em}
+%   \includegraphics[height=4.6cm]{Figures_manuscript_dt/Plasma_Expansion/plasmaexpansion_SODD_lambda1e-2_N10000_rho.png}\\
+%   {\scriptsize $\rho(0,x) = \frac12 - \frac1\pi\arctan(\pi x)$, $u(0,x) = 0$ on $[-10, 40]$, $\lambda = 10^{-2}$, $N = 10000$: density at $t = 3, 5, 7$, FODD (left) and SODD (right)}
+%   \raggedright
+%   \begin{itemize}
+%     \item FOPD gives a solution up to $t = 3$ but breaks down at $t \approx 4.25$.
+%     \item The density stays positive; its minimum, near the right end, is about $2.5 \times 10^{-3}$ at $t = 0$ and about $3 \times 10^{-3}$ at $t = 7$.
+%   \end{itemize}
+% \end{frame}
+
+\setcounter{framenumber}{\value{finalframe}}
+\end{document}
